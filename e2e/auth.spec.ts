@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test';
+import { DEMO_PASSWORD, adminTotp, demoEmail, loginAsCustomer } from './support/helpers';
+
+test('public registration has no role choice and creates a customer awaiting verification', async ({ page }) => {
+  await page.goto('/register');
+  await expect(page.getByLabel(/role/i)).toHaveCount(0);
+  await expect(page.getByText(/admin/i)).toHaveCount(0);
+
+  const email = `e2e-${Date.now()}@example.com`;
+  await page.getByLabel('Full name').fill('E2E Tester');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('E2eTesting123');
+  await page.getByLabel('Confirm password').fill('E2eTesting123');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
+
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('E2eTesting123');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page).toHaveURL(/\/app\//);
+  await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+
+  const me = await page.request.get('/api/v1/auth/me');
+  expect((await me.json()).user.role).toBe('CUSTOMER');
+});
+
+test('a failed login gives a generic message', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(demoEmail('asha'));
+  await page.getByLabel('Password').fill('not-the-password-1');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('alert')).toContainText(/invalid email or password/i);
+});
+
+test('customers are kept out of the admin portal and its API', async ({ page }) => {
+  await loginAsCustomer(page, 'asha');
+  await page.goto('/admin/dashboard');
+  await expect(page).toHaveURL(/\/app\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Platform overview' })).toHaveCount(0);
+
+  for (const path of ['/api/v1/admin/users', '/api/v1/admin/alerts', '/api/v1/admin/dashboard']) {
+    const res = await page.request.get(path);
+    expect(res.status(), path).toBe(403);
+  }
+});
+
+test('admin signs in with MFA and reviews security alerts', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(demoEmail('admin'));
+  await page.getByLabel('Password').fill(DEMO_PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+
+  const code = page.getByLabel('Authentication code');
+  await expect(code).toBeVisible();
+  await code.fill(adminTotp());
+  await page.getByRole('button', { name: 'Verify and log in' }).click();
+  await expect(page.getByRole('heading', { name: 'Platform overview' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Security alerts' }).click();
+  await expect(page.getByRole('heading', { name: 'Security alerts' })).toBeVisible();
+  await page.getByRole('button', { name: 'Check now' }).click();
+  await expect(page.getByText(/no open alerts|alert/i).first()).toBeVisible();
+
+  // Admin-only data never includes secrets.
+  const users = await page.request.get('/api/v1/admin/users');
+  expect(users.status()).toBe(200);
+  expect(await users.text()).not.toMatch(/passwordHash|password_hash|tokenHash|mfaSecret/i);
+});
+
+test('logging out ends the session on the server', async ({ page }) => {
+  await loginAsCustomer(page, 'vikram');
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  const me = await page.request.get('/api/v1/auth/me');
+  expect(me.status()).toBe(401);
+});

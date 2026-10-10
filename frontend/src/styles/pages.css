@@ -1,0 +1,234 @@
+/* ── Landing ───────────────────────────────────────────────────────────────── */
+
+.hero {
+  display: grid;
+  gap: var(--space-10);
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 4rem var(--space-4);
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    padding-block: 6rem;
+  }
+}
+
+.hero__eyebrow {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--moss);
+}
+
+.hero__title {
+  margin-top: var(--space-3);
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 5vw, var(--text-5xl));
+  line-height: 1.1;
+  color: var(--accent-text);
+}
+
+.hero__lead {
+  max-width: 36rem;
+  margin-top: var(--space-5);
+  font-size: var(--text-lg);
+  color: var(--ink-70);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+}
+
+.example-card {
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.example-card .list {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.example-card .callout {
+  margin-top: var(--space-4);
+}
+
+.features {
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.features__inner {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 3.5rem var(--space-4);
+}
+
+.feature__text {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-70);
+}
+
+/* ── Group cards ───────────────────────────────────────────────────────────── */
+
+.group-card-link {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-lg);
+}
+
+.group-card {
+  height: 100%;
+  transition: border-color var(--transition);
+}
+
+.group-card-link:hover .group-card {
+  border-color: var(--moss);
+}
+
+.group-card__description {
+  display: -webkit-box;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--ink-70);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.group-card__meta {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-60);
+}
+
+.group-card__footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.caption {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--ink-60);
+}
+
+/* ── Toolbars and filters ──────────────────────────────────────────────────── */
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (min-width: 640px) {
+  .toolbar {
+    flex-direction: row;
+  }
+  .toolbar > select.control {
+    width: 13rem;
+    flex-shrink: 0;
+  }
+  .toolbar > select.control--small {
+    width: 10rem;
+  }
+}
+
+.filter-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+@media (min-width: 640px) {
+  .filter-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .filter-panel {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.filter-panel__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.filter-panel__end {
+  display: flex;
+  align-items: flex-end;
+}
+
+.inline-form {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* ── Group detail ──────────────────────────────────────────────────────────── */
+
+.group-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-2) 0 var(--space-6);
+}
+
+@media (min-width: 1024px) {
+  .group-header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.members-layout {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 1024px) {
+  .members-layout {
+    grid-template-columns: 3fr 2fr;
+  }
+}
+
+.side-stack > * + * {
+  margin-top: var(--space-6);
+}
+
+/* ── Admin ─────────────────────────────────────────────────────────────────── */
+
+.audit-details {
+  max-width: 20rem;
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+  color: var(--ink-70);
+}
+
+.nowrap {
+  white-space: nowrap;
+}

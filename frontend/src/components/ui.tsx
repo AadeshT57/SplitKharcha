@@ -1,0 +1,312 @@
+import {
+  forwardRef,
+  useEffect,
+  useId,
+  useRef,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { useCurrency } from '../lib/currency';
+import { cx } from '../lib/cx';
+import { formatMoney } from '../lib/format';
+
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+
+export function Button({
+  variant = 'primary',
+  loading = false,
+  block = false,
+  className,
+  children,
+  disabled,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean; block?: boolean }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={cx('btn', `btn--${variant}`, block && 'btn--block', className)}
+    >
+      {loading && <Spinner small />}
+      {children}
+    </button>
+  );
+}
+
+export function Spinner({ small = false, label }: { small?: boolean; label?: string }) {
+  return (
+    <span role={label ? 'status' : undefined} className={cx('spinner', small && 'spinner--small')}>
+      <span aria-hidden="true" className="spinner__circle" />
+      {label && <span className="spinner__label">{label}</span>}
+    </span>
+  );
+}
+
+export function FullPageSpinner() {
+  return (
+    <div className="full-page-spinner">
+      <Spinner label="Loading…" />
+    </div>
+  );
+}
+
+type FieldProps = { label: string; error?: string | undefined; hint?: string; children: (ids: { id: string; describedBy?: string }) => ReactNode };
+
+export function Field({ label, error, hint, children }: FieldProps) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="field">
+      <label htmlFor={id} className="field__label">
+        {label}
+      </label>
+      {children({ id, ...(describedBy ? { describedBy } : {}) })}
+      {hint && !error && (
+        <p id={hintId} className="field__hint">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} role="alert" className="field__error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
+  return <input ref={ref} {...props} className={cx('control', className)} />;
+});
+
+export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={cx('control', className)} />;
+}
+
+export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...props} className={cx('control', className)} />;
+}
+
+export function TextField({
+  label,
+  error,
+  hint,
+  ref,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string | undefined; hint?: string; ref?: Ref<HTMLInputElement> }) {
+  return (
+    <Field label={label} error={error} {...(hint ? { hint } : {})}>
+      {({ id, describedBy }) => <Input ref={ref} id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} {...props} />}
+    </Field>
+  );
+}
+
+export function Card({ children, className, as: Tag = 'section' }: { children: ReactNode; className?: string; as?: 'section' | 'div' | 'article' }) {
+  return <Tag className={cx('card', className)}>{children}</Tag>;
+}
+
+export function Alert({ tone = 'error', children }: { tone?: 'error' | 'success' | 'info' | 'warning'; children: ReactNode }) {
+  return (
+    <div role={tone === 'error' ? 'alert' : 'status'} className={`alert alert--${tone}`}>
+      {children}
+    </div>
+  );
+}
+
+export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'green' | 'red' | 'gold' }) {
+  return <span className={`badge badge--${tone}`}>{children}</span>;
+}
+
+/** Amount in minor units. `signed` colours it: positive (owed to you) green, negative (you owe) red. */
+export function Money({
+  paise,
+  signed = false,
+  tone,
+  large = false,
+  currency,
+}: {
+  paise: number;
+  signed?: boolean;
+  tone?: 'positive' | 'negative';
+  large?: boolean;
+  currency?: string;
+}) {
+  const contextCurrency = useCurrency();
+  const resolved = tone ?? (!signed || paise === 0 ? undefined : paise > 0 ? 'positive' : 'negative');
+  return (
+    <span className={cx('money', resolved && `money--${resolved}`, large && 'money--large')}>
+      {formatMoney(paise, { signed, currency: currency ?? contextCurrency })}
+    </span>
+  );
+}
+
+export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="page-header">
+      <div>
+        <h1 className="page-title">{title}</h1>
+        {description && <p className="page-description">{description}</p>}
+      </div>
+      {actions && <div className="page-header__actions">{actions}</div>}
+    </div>
+  );
+}
+
+export function SectionTitle({ children, subtitle }: { children: ReactNode; subtitle?: ReactNode }) {
+  return (
+    <div className="section-head">
+      <h2 className="section-title">{children}</h2>
+      {subtitle && <p className="section-subtitle">{subtitle}</p>}
+    </div>
+  );
+}
+
+export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+  return (
+    <div className="empty-state">
+      <p className="empty-state__title">{title}</p>
+      {description && <p className="empty-state__description">{description}</p>}
+      {action && <div className="empty-state__action">{action}</div>}
+    </div>
+  );
+}
+
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <Alert>
+      <div className="row-between">
+        <span>{message}</span>
+        {onRetry && (
+          <Button variant="secondary" onClick={onRetry}>
+            Try again
+          </Button>
+        )}
+      </div>
+    </Alert>
+  );
+}
+
+export function Modal({ open, onClose, title, children, wide = false }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      className={cx('modal', wide && 'modal--wide')}
+    >
+      {open && (
+        <div className="modal__body">
+          <div className="modal__header">
+            <h2 id={titleId} className="modal__title">
+              {title}
+            </h2>
+            <button type="button" onClick={onClose} className="modal__close" aria-label="Close dialog">
+              ✕
+            </button>
+          </div>
+          {children}
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel = 'Confirm',
+  danger = false,
+  loading = false,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  message: ReactNode;
+  confirmLabel?: string;
+  danger?: boolean;
+  loading?: boolean;
+  error?: string | null;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal open={open} onClose={onClose} title={title}>
+      <div className="stack">
+        <div className="confirm__message">{message}</div>
+        {error && <Alert>{error}</Alert>}
+        <div className="actions">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant={danger ? 'danger' : 'primary'} loading={loading} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function PaginationControls({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (page: number) => void }) {
+  if (totalPages <= 1) return null;
+  return (
+    <nav aria-label="Pagination" className="pagination">
+      <Button variant="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        Previous
+      </Button>
+      <span className="muted">
+        Page {page} of {totalPages}
+      </span>
+      <Button variant="secondary" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
+        Next
+      </Button>
+    </nav>
+  );
+}
+
+export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+  return (
+    <Card as="div" className="card--compact">
+      <p className="stat-card__label">{label}</p>
+      <p className="stat-card__value">{value}</p>
+      {hint && <p className="stat-card__hint">{hint}</p>}
+    </Card>
+  );
+}
+
+export function Tabs<T extends string>({ tabs, active, onChange }: { tabs: Array<{ id: T; label: string }>; active: T; onChange: (id: T) => void }) {
+  return (
+    <div role="tablist" aria-label="Sections" className="tabs">
+      {tabs.map((tab) => (
+        <button key={tab.id} role="tab" type="button" aria-selected={active === tab.id} onClick={() => onChange(tab.id)} className="tab">
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}

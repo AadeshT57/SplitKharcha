@@ -1,0 +1,124 @@
+:root {
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+
+  --ink: #14221f;
+  --ink-80: rgb(20 34 31 / 0.8);
+  --ink-70: rgb(20 34 31 / 0.7);
+  --ink-60: rgb(20 34 31 / 0.6);
+  --ink-50: rgb(20 34 31 / 0.5);
+  --forest: #163a33;
+  --moss: #2f6b5a;
+  --moss-10: rgb(47 107 90 / 0.1);
+  --moss-15: rgb(47 107 90 / 0.15);
+  --moss-30: rgb(47 107 90 / 0.3);
+  --gold: #e7c37a;
+  --gold-20: rgb(231 195 122 / 0.2);
+  --gold-30: rgb(231 195 122 / 0.3);
+  --gold-40: rgb(231 195 122 / 0.4);
+  --sand: #f4efe6;
+  --sand-50: rgb(244 239 230 / 0.5);
+  --clay: #c45c3e;
+  --clay-10: rgb(196 92 62 / 0.1);
+  --clay-15: rgb(196 92 62 / 0.15);
+  --clay-30: rgb(196 92 62 / 0.3);
+  --paper: #fbf8f2;
+  --line: #d9d0c2;
+  /* Text on dark/accent backgrounds; stays white in both themes. */
+  --white: #ffffff;
+  /* Cards, inputs and other raised surfaces. */
+  --surface: #ffffff;
+  --surface-translucent: rgb(255 255 255 / 0.6);
+  --header-bg: rgb(251 248 242 / 0.9);
+  --shell-tint: rgb(244 239 230 / 0.6);
+  --row-hover: rgb(244 239 230 / 0.4);
+  --placeholder: rgb(20 34 31 / 0.4);
+  --danger-hover: #ad4f34;
+  --backdrop: rgb(20 34 31 / 0.4);
+  --chart-1: #2f6b5a;
+  --chart-2: #e7c37a;
+  --chart-3: #163a33;
+  --chart-4: #c45c3e;
+  --chart-grid: #d9d0c2;
+  --accent-text: #163a33;
+  --primary-hover: #2f6b5a;
+  --admin-nav: #14221f;
+  color-scheme: light;
+
+  --radius-sm: 0.375rem;
+  --radius: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgb(20 34 31 / 0.06);
+  --shadow-lg: 0 20px 40px rgb(20 34 31 / 0.18);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-5xl: 3rem;
+
+  --focus-ring: 2px solid var(--moss);
+  --transition: 150ms ease;
+}
+
+/* Dark theme: same token names, so every component follows without per-component rules. */
+:root[data-theme='dark'] {
+  --ink: #e6ede9;
+  --ink-80: rgb(230 237 233 / 0.85);
+  --ink-70: rgb(230 237 233 / 0.75);
+  --ink-60: rgb(230 237 233 / 0.65);
+  --ink-50: rgb(230 237 233 / 0.55);
+  --forest: #23584a;
+  --moss: #6cc2a6;
+  --moss-10: rgb(108 194 166 / 0.12);
+  --moss-15: rgb(108 194 166 / 0.18);
+  --moss-30: rgb(108 194 166 / 0.35);
+  --gold: #e7c37a;
+  --gold-20: rgb(231 195 122 / 0.16);
+  --gold-30: rgb(231 195 122 / 0.26);
+  --gold-40: rgb(231 195 122 / 0.36);
+  --sand: #1d2825;
+  --sand-50: rgb(29 40 37 / 0.6);
+  --clay: #ec8a6c;
+  --clay-10: rgb(236 138 108 / 0.12);
+  --clay-15: rgb(236 138 108 / 0.18);
+  --clay-30: rgb(236 138 108 / 0.35);
+  --paper: #0f1614;
+  --line: #2d3b37;
+  --surface: #161f1c;
+  --surface-translucent: rgb(22 31 28 / 0.7);
+  --header-bg: rgb(15 22 20 / 0.9);
+  --shell-tint: #121a18;
+  --row-hover: rgb(255 255 255 / 0.04);
+  --placeholder: rgb(230 237 233 / 0.4);
+  --danger-hover: #d9785b;
+  --backdrop: rgb(0 0 0 / 0.6);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 20px 40px rgb(0 0 0 / 0.5);
+  --chart-1: #6cc2a6;
+  --chart-2: #e7c37a;
+  --chart-3: #9fd8c4;
+  --chart-4: #ec8a6c;
+  --chart-grid: #2d3b37;
+  --accent-text: #8fd3bc;
+  --primary-hover: #2c6e5c;
+  --admin-nav: #0a100e;
+  color-scheme: dark;
+}

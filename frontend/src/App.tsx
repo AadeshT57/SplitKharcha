@@ -1,0 +1,101 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { PublicOnly, RequireRole } from './auth/guards';
+import { AdminLayout } from './layouts/AdminLayout';
+import { CustomerLayout } from './layouts/CustomerLayout';
+import { PublicLayout } from './layouts/PublicLayout';
+import { ProfilePage } from './pages/account/ProfilePage';
+import { SessionsPage } from './pages/account/SessionsPage';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
+import { AdminUserDetailPage } from './pages/admin/AdminUserDetailPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { AlertsPage } from './pages/admin/AlertsPage';
+import { AuditLogsPage } from './pages/admin/AuditLogsPage';
+import { ReportsPage } from './pages/admin/ReportsPage';
+import { AcceptInvitePage } from './pages/app/AcceptInvitePage';
+import { DashboardPage } from './pages/app/DashboardPage';
+import { ExpenseDetailPage } from './pages/app/ExpenseDetailPage';
+import { GroupReportPage } from './pages/app/GroupReportPage';
+import { GroupDetailPage } from './pages/app/group/GroupDetailPage';
+import { GroupsPage } from './pages/app/GroupsPage';
+import { LandingPage } from './pages/public/LandingPage';
+import { LoginPage } from './pages/public/LoginPage';
+import { RegisterPage } from './pages/public/RegisterPage';
+import { ForgotPasswordPage, NotFoundPage, ResetPasswordPage, VerifyEmailPage } from './pages/public/TokenPages';
+
+export function App() {
+  return (
+    <Routes>
+      <Route element={<PublicLayout />}>
+        <Route
+          path="/"
+          element={
+            <PublicOnly>
+              <LandingPage />
+            </PublicOnly>
+          }
+        />
+        <Route
+          path="/login"
+          element={
+            <PublicOnly>
+              <LoginPage />
+            </PublicOnly>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <PublicOnly>
+              <RegisterPage />
+            </PublicOnly>
+          }
+        />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+      </Route>
+
+      <Route
+        element={
+          <RequireRole role="CUSTOMER">
+            <CustomerLayout />
+          </RequireRole>
+        }
+      >
+        <Route path="/app" element={<Navigate to="/app/dashboard" replace />} />
+        <Route path="/app/dashboard" element={<DashboardPage />} />
+        <Route path="/app/groups" element={<GroupsPage />} />
+        <Route path="/app/groups/:groupId" element={<GroupDetailPage />} />
+        <Route path="/app/groups/:groupId/expenses/:expenseId" element={<ExpenseDetailPage />} />
+        <Route path="/app/groups/:groupId/report" element={<GroupReportPage />} />
+        <Route path="/app/profile" element={<ProfilePage />} />
+        <Route path="/app/security/sessions" element={<SessionsPage />} />
+        <Route path="/invite" element={<AcceptInvitePage />} />
+      </Route>
+
+      <Route
+        element={
+          <RequireRole role="ADMIN">
+            <AdminLayout />
+          </RequireRole>
+        }
+      >
+        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+        <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+        <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route path="/admin/users/:userId" element={<AdminUserDetailPage />} />
+        <Route path="/admin/alerts" element={<AlertsPage />} />
+        <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+        <Route path="/admin/reports" element={<ReportsPage />} />
+        <Route path="/admin/settings" element={<AdminSettingsPage />} />
+        <Route path="/admin/profile" element={<ProfilePage />} />
+        <Route path="/admin/security/sessions" element={<SessionsPage />} />
+      </Route>
+
+      <Route element={<PublicLayout />}>
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}

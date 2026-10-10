@@ -1,0 +1,317 @@
+/* ── Logo ──────────────────────────────────────────────────────────────────── */
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.logo--inverted {
+  color: var(--white);
+}
+
+.logo__mark {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gold);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+/* ── Portal shell (customer + admin) ───────────────────────────────────────── */
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.app-shell--admin {
+  background: var(--shell-tint);
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    display: flex;
+  }
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-6) var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .app-main {
+    padding-inline: var(--space-8);
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-main {
+    padding-block: var(--space-10);
+  }
+}
+
+.container {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+/* ── Side navigation ───────────────────────────────────────────────────────── */
+
+.sidenav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.sidenav-toggle {
+  padding: 0.375rem var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--accent-text);
+}
+.sidenav-toggle:hover {
+  background: var(--sand);
+}
+
+.sidenav {
+  display: none;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.sidenav--open {
+  display: block;
+}
+
+.sidenav__header {
+  display: none;
+  padding: var(--space-5);
+}
+
+.sidenav__nav {
+  padding: var(--space-3);
+}
+
+.sidenav__nav > * + * {
+  margin-top: var(--space-1);
+}
+
+.sidenav__link {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-70);
+}
+
+.sidenav__link:hover {
+  background: var(--sand);
+  color: var(--ink);
+}
+
+.sidenav__link.active {
+  background: var(--forest);
+  color: var(--white);
+}
+
+.sidenav__footer {
+  padding: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.sidenav__footer > * + * {
+  margin-top: var(--space-2);
+}
+
+.sidenav__user {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sidenav__email {
+  font-size: var(--text-xs);
+  color: var(--ink-60);
+}
+
+.sidenav__tag {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+@media (min-width: 1024px) {
+  .sidenav-bar {
+    display: none;
+  }
+  .sidenav {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    width: 16rem;
+    min-height: 100vh;
+  }
+  .sidenav__header {
+    display: block;
+  }
+  .sidenav__nav {
+    flex: 1;
+  }
+}
+
+/* Dark variant (admin portal) */
+
+.sidenav-bar--dark,
+.sidenav--dark {
+  border-color: transparent;
+  background: var(--admin-nav);
+}
+
+.sidenav--dark .sidenav-toggle,
+.sidenav-bar--dark .sidenav-toggle {
+  color: var(--white);
+}
+
+.sidenav-bar--dark .sidenav-toggle:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.sidenav--dark .sidenav__link {
+  color: rgb(255 255 255 / 0.75);
+}
+
+.sidenav--dark .sidenav__link:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--white);
+}
+
+.sidenav--dark .sidenav__link.active {
+  background: rgb(255 255 255 / 0.15);
+  color: var(--white);
+}
+
+.sidenav--dark .sidenav__footer {
+  border-top-color: rgb(255 255 255 / 0.1);
+  color: var(--white);
+}
+
+.sidenav--dark .sidenav__email {
+  color: rgb(255 255 255 / 0.6);
+}
+
+/* ── Public shell ──────────────────────────────────────────────────────────── */
+
+.public-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.announcement {
+  padding: var(--space-2) var(--space-4);
+  background: var(--gold-40);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--line);
+  background: var(--header-bg);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: var(--space-4);
+}
+
+.site-header__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.public-main {
+  flex: 1;
+}
+
+.site-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+  text-align: center;
+  color: var(--ink-60);
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+.auth-wrap {
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: var(--space-10) var(--space-4);
+}
+
+.auth-card {
+  padding: var(--space-8);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-card__title {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  color: var(--accent-text);
+}
+
+.auth-card__subtitle {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-70);
+}
+
+.auth-card__body {
+  margin-top: var(--space-6);
+}
+
+.auth-card__links {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+}
+
+.auth-card__followup {
+  margin-top: var(--space-6);
+}

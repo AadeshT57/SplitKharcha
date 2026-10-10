@@ -1,0 +1,319 @@
+import type { Prisma } from '@prisma/client';
+import { Router } from 'express';
+import { z } from 'zod';
+import { conflict, forbidden, notFound, unauthorized } from '../../common/errors.js';
+import { authOf, requireAuth } from '../../common/middleware/auth.js';
+import { limiters } from '../../common/middleware/rateLimit.js';
+import { nameSchema, param, parseBody, passwordSchema } from '../../common/validation.js';
+import { logger } from '../../lib/logger.js';
+import { hashPassword, verifyPassword } from '../../lib/password.js';
+import { prisma } from '../../lib/prisma.js';
+import { AuditActions, audit } from '../audit/audit.service.js';
+import { clearSessionCookie, createSession, isRecentSignIn, revokeUserSessions, setSessionCookie } from '../auth/session.service.js';
+import { emailService } from '../email/email.service.js';
+import { netBalancesForGroups } from '../finance/balances.repository.js';
+
+export const accountRouter = Router();
+accountRouter.use(requireAuth);
+
+accountRouter.get('/sessions', async (req, res) => {
+  const auth = authOf(req);
+  const sessions = await prisma.session.findMany({
+    where: { userId: auth.user.id, revokedAt: null, expiresAt: { gt: new Date() } },
+    select: { id: true, ipAddress: true, userAgent: true, createdAt: true, lastActiveAt: true, expiresAt: true },
+    orderBy: { lastActiveAt: 'desc' },
+  });
+  res.json({ sessions: sessions.map((s) => ({ ...s, current: s.id === auth.sessionId })) });
+});
+
+accountRouter.delete('/sessions/:sessionId', async (req, res) => {
+  const auth = authOf(req);
+  const sessionId = param(req, 'sessionId');
+  // Scoped by userId so one user can never revoke (or detect) another user's session.
+  const result = await prisma.session.updateMany({
+    where: { id: sessionId, userId: auth.user.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  if (result.count === 0) throw notFound('Session not found');
+  await audit({ action: AuditActions.SESSION_REVOKED, actorId: auth.user.id, entityType: 'session', entityId: sessionId, req });
+  res.status(204).end();
+});
+
+accountRouter.post('/sessions/revoke-others', async (req, res) => {
+  const auth = authOf(req);
+  const count = await revokeUserSessions(prisma, auth.user.id, { exceptSessionId: auth.sessionId });
+  await audit({ action: AuditActions.SESSIONS_REVOKED_ALL, actorId: auth.user.id, metadata: { count }, req });
+  res.json({ revoked: count });
+});
+
+const reauthRequired = () =>
+  forbidden('For your security, sign in again (less than 15 minutes ago) before doing this.', 'REAUTH_REQUIRED');
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128).optional(),
+  newPassword: passwordSchema,
+});
+
+accountRouter.post('/change-password', limiters.sensitive, async (req, res) => {
+  const auth = authOf(req);
+  const { currentPassword, newPassword } = parseBody(changePasswordSchema, req);
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.user.id }, select: { passwordHash: true, email: true } });
+  if (user.passwordHash) {
+    if (!currentPassword || !(await verifyPassword(user.passwordHash, currentPassword))) {
+      throw unauthorized('Current password is incorrect', 'INVALID_CREDENTIALS');
+    }
+  } else if (!isRecentSignIn(auth)) {
+    // Accounts created with Google have no password to confirm, so a fresh sign-in stands in for it.
+    throw reauthRequired();
+  }
+  const passwordHash = await hashPassword(newPassword);
+
+  // Privilege-relevant change: revoke every session (including this one) and issue a fresh session.
+  const token = await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: auth.user.id }, data: { passwordHash } });
+    await revokeUserSessions(tx, auth.user.id);
+    await audit({ action: AuditActions.PASSWORD_CHANGED, actorId: auth.user.id, targetId: auth.user.id, req }, tx);
+    return createSession(tx, auth.user.id, req, auth.sessionPersistent);
+  });
+
+  setSessionCookie(res, token, auth.sessionPersistent);
+  emailService.sendPasswordChanged(user.email).catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  res.json({ message: user.passwordHash ? 'Password changed. Other devices have been signed out.' : 'Password set. You can now also log in with it.' });
+});
+
+const profileSchema = z.object({ name: nameSchema });
+
+accountRouter.patch('/profile', async (req, res) => {
+  const auth = authOf(req);
+  const { name } = parseBody(profileSchema, req);
+  const user = await prisma.user.update({ where: { id: auth.user.id }, data: { name }, select: { id: true, name: true } });
+  await audit({ action: AuditActions.PROFILE_UPDATED, actorId: auth.user.id, targetId: auth.user.id, req });
+  res.json({ user });
+});
+
+// ── Preferences ───────────────────────────────────────────────────────────────
+
+// NPCI virtual payment address: handle@psp.
+export const upiIdSchema = z
+  .string()
+  .trim()
+  .max(100)
+  .regex(/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.]{1,64}$/, 'Enter a UPI ID like name@okbank');
+
+const preferencesSelect = { emailReminders: true, weeklySummary: true, upiId: true, passwordHash: true, googleSub: true } as const;
+
+function presentPreferences(p: { emailReminders: boolean; weeklySummary: boolean; upiId: string | null; passwordHash: string | null; googleSub: string | null }) {
+  return {
+    emailReminders: p.emailReminders,
+    weeklySummary: p.weeklySummary,
+    upiId: p.upiId,
+    hasPassword: p.passwordHash !== null,
+    googleLinked: p.googleSub !== null,
+  };
+}
+
+accountRouter.get('/preferences', async (req, res) => {
+  const prefs = await prisma.user.findUniqueOrThrow({ where: { id: authOf(req).user.id }, select: preferencesSelect });
+  res.json({ preferences: presentPreferences(prefs) });
+});
+
+const preferencesSchema = z
+  .object({
+    emailReminders: z.boolean().optional(),
+    weeklySummary: z.boolean().optional(),
+    upiId: z.union([upiIdSchema, z.literal('').transform(() => null), z.null()]).optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to update');
+
+accountRouter.patch('/preferences', async (req, res) => {
+  const auth = authOf(req);
+  const body = parseBody(preferencesSchema, req);
+  const data: Prisma.UserUpdateInput = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined));
+  const prefs = await prisma.user.update({ where: { id: auth.user.id }, data, select: preferencesSelect });
+  await audit({
+    action: AuditActions.PREFERENCES_UPDATED,
+    actorId: auth.user.id,
+    targetId: auth.user.id,
+    metadata: { changed: Object.keys(body) },
+    req,
+  });
+  res.json({ preferences: presentPreferences(prefs) });
+});
+
+// ── Data export ───────────────────────────────────────────────────────────────
+
+accountRouter.get('/export', limiters.exports, async (req, res) => {
+  const auth = authOf(req);
+  const userId = auth.user.id;
+  const [user, memberships, expensesPaid, splits, settlements, comments, attachments, sessions, activity] = await Promise.all([
+    prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        emailVerifiedAt: true,
+        createdAt: true,
+        lastLoginAt: true,
+        upiId: true,
+        emailReminders: true,
+        weeklySummary: true,
+        googleSub: true,
+        passwordHash: true,
+      },
+    }),
+    prisma.groupMember.findMany({
+      where: { userId },
+      select: { role: true, joinedAt: true, group: { select: { id: true, name: true, currency: true, archivedAt: true } } },
+    }),
+    prisma.expense.findMany({
+      where: { paidById: userId },
+      select: { id: true, groupId: true, description: true, category: true, amountPaise: true, expenseDate: true, createdAt: true },
+      orderBy: { expenseDate: 'asc' },
+    }),
+    prisma.expenseSplit.findMany({
+      where: { userId },
+      select: { sharePaise: true, expense: { select: { id: true, groupId: true, description: true, expenseDate: true } } },
+    }),
+    prisma.settlement.findMany({
+      where: { OR: [{ fromUserId: userId }, { toUserId: userId }] },
+      select: {
+        id: true,
+        groupId: true,
+        amountPaise: true,
+        settledOn: true,
+        note: true,
+        fromUser: { select: { name: true } },
+        toUser: { select: { name: true } },
+      },
+      orderBy: { settledOn: 'asc' },
+    }),
+    prisma.expenseComment.findMany({ where: { authorId: userId }, select: { id: true, expenseId: true, body: true, createdAt: true } }),
+    prisma.expenseAttachment.findMany({
+      where: { uploadedById: userId },
+      select: { id: true, expenseId: true, fileName: true, contentType: true, sizeBytes: true, createdAt: true },
+    }),
+    prisma.session.findMany({ where: { userId }, select: { createdAt: true, lastActiveAt: true, revokedAt: true, ipAddress: true, userAgent: true } }),
+    prisma.auditLog.findMany({
+      where: { actorId: userId },
+      select: { action: true, createdAt: true, ipAddress: true },
+      orderBy: { createdAt: 'desc' },
+      take: 1000,
+    }),
+  ]);
+
+  const { passwordHash, googleSub, ...profile } = user;
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    note: 'Amounts are integers in the minor unit (e.g. paise, cents) of each group currency.',
+    profile: { ...profile, hasPassword: passwordHash !== null, googleLinked: googleSub !== null },
+    groups: memberships.map((m) => ({ ...m.group, role: m.role, joinedAt: m.joinedAt, archived: m.group.archivedAt !== null })),
+    expensesPaid,
+    expenseShares: splits.map((s) => ({ ...s.expense, sharePaise: s.sharePaise })),
+    settlements: settlements.map(({ fromUser, toUser, ...s }) => ({ ...s, from: fromUser.name, to: toUser.name })),
+    comments,
+    receiptsUploaded: attachments,
+    sessions,
+    activity,
+  };
+
+  await audit({ action: AuditActions.ACCOUNT_DATA_EXPORTED, actorId: userId, targetId: userId, req });
+  const date = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="spendcircle-data-${date}.json"`);
+  res.send(JSON.stringify(payload, null, 2));
+});
+
+// ── Account deletion ──────────────────────────────────────────────────────────
+
+const deleteSchema = z.object({
+  password: z.string().min(1).max(128).optional(),
+  confirm: z.literal('DELETE', { error: 'Type DELETE to confirm' }),
+});
+
+accountRouter.post('/delete', limiters.sensitive, async (req, res) => {
+  const auth = authOf(req);
+  const userId = auth.user.id;
+  const { password } = parseBody(deleteSchema, req);
+  if (auth.user.role === 'ADMIN') throw forbidden('Administrator accounts cannot be deleted from the app');
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true, email: true } });
+  if (user.passwordHash) {
+    if (!password || !(await verifyPassword(user.passwordHash, password))) {
+      throw unauthorized('Password is incorrect', 'INVALID_CREDENTIALS');
+    }
+  } else if (!isRecentSignIn(auth)) {
+    throw reauthRequired();
+  }
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    const memberships = await tx.groupMember.findMany({
+      where: { userId },
+      select: { role: true, group: { select: { id: true, name: true } } },
+    });
+    const groupIds = memberships.map((m) => m.group.id).sort();
+    // Lock every group (in a stable order) so no expense or repayment can land mid-deletion.
+    if (groupIds.length > 0) await tx.$queryRaw`SELECT id FROM groups WHERE id = ANY(${groupIds}::text[]) ORDER BY id FOR UPDATE`;
+
+    const balances = await netBalancesForGroups(groupIds, tx);
+    const unsettled = memberships.filter((m) => (balances.get(m.group.id)?.get(userId) ?? 0) !== 0).map((m) => m.group.name);
+    if (unsettled.length > 0) {
+      throw conflict('OUTSTANDING_BALANCE', `Settle up first. You still have a balance in: ${unsettled.join(', ')}.`);
+    }
+
+    const counts = await tx.groupMember.groupBy({ by: ['groupId', 'role'], where: { groupId: { in: groupIds } }, _count: { _all: true } });
+    const countOf = (groupId: string, role?: 'OWNER') =>
+      counts.filter((c) => c.groupId === groupId && (!role || c.role === role)).reduce((n, c) => n + c._count._all, 0);
+
+    const soleMemberGroups = memberships.filter((m) => countOf(m.group.id) === 1).map((m) => m.group.id);
+    const lastOwnerOf = memberships
+      .filter((m) => m.role === 'OWNER' && countOf(m.group.id) > 1 && countOf(m.group.id, 'OWNER') === 1)
+      .map((m) => m.group.name);
+    if (lastOwnerOf.length > 0) {
+      throw conflict('LAST_OWNER', `Make someone else an owner first in: ${lastOwnerOf.join(', ')}.`);
+    }
+
+    // Groups nobody else can see are removed; shared history stays, attributed to "Deleted user".
+    await tx.group.deleteMany({ where: { id: { in: soleMemberGroups } } });
+    await tx.groupMember.deleteMany({ where: { userId } });
+    await tx.invitation.updateMany({ where: { invitedById: userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await tx.passwordResetToken.deleteMany({ where: { userId } });
+    await tx.emailVerificationToken.deleteMany({ where: { userId } });
+    await revokeUserSessions(tx, userId);
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        name: 'Deleted user',
+        email: `deleted+${userId}@deleted.invalid`,
+        passwordHash: null,
+        googleSub: null,
+        upiId: null,
+        mfaSecretEnc: null,
+        mfaEnabledAt: null,
+        mfaLastUsedStep: null,
+        emailReminders: false,
+        weeklySummary: false,
+        status: 'DISABLED',
+        deletedAt: new Date(),
+      },
+    });
+    await audit(
+      {
+        action: AuditActions.ACCOUNT_DELETED,
+        actorId: userId,
+        targetId: userId,
+        metadata: { groupsDeleted: soleMemberGroups.length, groupsLeft: groupIds.length - soleMemberGroups.length },
+        req,
+      },
+      tx,
+    );
+    return { groupsDeleted: soleMemberGroups.length };
+  });
+
+  emailService.sendAccountDeleted(user.email).catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  clearSessionCookie(res);
+  res.json({ message: 'Your account has been deleted.', ...outcome });
+});
