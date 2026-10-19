@@ -1,3 +1,4 @@
+import { Download, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -96,8 +97,15 @@ function PreferencesCard({ prefs, onSaved }: { prefs: Preferences; onSaved: () =
   const [upiId, setUpiId] = useState(prefs.upiId ?? '');
   const [msg, setMsg] = useState<Message>(null);
   const [saving, setSaving] = useState(false);
+  // Checkboxes reflect the click immediately and roll back if the save fails.
+  const [toggles, setToggles] = useState({ emailReminders: prefs.emailReminders, weeklySummary: prefs.weeklySummary });
 
   async function save(body: Partial<Pick<Preferences, 'emailReminders' | 'weeklySummary'>> & { upiId?: string }) {
+    const previous = toggles;
+    setToggles({
+      emailReminders: body.emailReminders ?? previous.emailReminders,
+      weeklySummary: body.weeklySummary ?? previous.weeklySummary,
+    });
     setSaving(true);
     setMsg(null);
     try {
@@ -105,6 +113,7 @@ function PreferencesCard({ prefs, onSaved }: { prefs: Preferences; onSaved: () =
       setMsg({ tone: 'success', text: 'Preferences saved.' });
       onSaved();
     } catch (err) {
+      setToggles(previous);
       setMsg({ tone: 'error', text: err instanceof ApiError ? (err.fieldErrors()['upiId'] ?? err.message) : errorMessage(err) });
     } finally {
       setSaving(false);
@@ -116,11 +125,11 @@ function PreferencesCard({ prefs, onSaved }: { prefs: Preferences; onSaved: () =
       <SectionTitle subtitle="Emails SpendCircle sends you, and how friends can pay you back.">Preferences</SectionTitle>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       <label className="row">
-        <input type="checkbox" className="checkbox" checked={prefs.emailReminders} disabled={saving} onChange={(e) => void save({ emailReminders: e.target.checked })} />
+        <input type="checkbox" className="checkbox" checked={toggles.emailReminders} disabled={saving} onChange={(e) => void save({ emailReminders: e.target.checked })} />
         Let group members send me payment reminders
       </label>
       <label className="row">
-        <input type="checkbox" className="checkbox" checked={prefs.weeklySummary} disabled={saving} onChange={(e) => void save({ weeklySummary: e.target.checked })} />
+        <input type="checkbox" className="checkbox" checked={toggles.weeklySummary} disabled={saving} onChange={(e) => void save({ weeklySummary: e.target.checked })} />
         Weekly summary email of my balances
       </label>
       <form
@@ -239,6 +248,7 @@ function DataCard({ hasPassword }: { hasPassword: boolean }) {
       <SectionTitle subtitle="Download everything SpendCircle stores about you, or delete your account.">Your data</SectionTitle>
       <div>
         <a className="btn btn--secondary" href={apiUrl('/account/export')} download>
+          <Download size={16} aria-hidden="true" />
           Download my data (JSON)
         </a>
       </div>
@@ -249,6 +259,7 @@ function DataCard({ hasPassword }: { hasPassword: boolean }) {
         </p>
         <div>
           <Button variant="danger" onClick={() => setOpen(true)}>
+            <Trash2 size={16} aria-hidden="true" />
             Delete my account
           </Button>
         </div>

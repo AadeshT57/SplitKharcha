@@ -1,65 +1,293 @@
-import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  BadgeCheck,
+  CheckCircle2,
+  FileDown,
+  Globe,
+  HandCoins,
+  KeyRound,
+  Landmark,
+  LayoutDashboard,
+  LockKeyhole,
+  type LucideIcon,
+  QrCode,
+  Receipt,
+  ReceiptText,
+  Repeat,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+  Split,
+  UserRound,
+  UsersRound,
+  WifiOff,
+} from 'lucide-react';
+import { Link, useOutletContext } from 'react-router-dom';
+import { CURRENCY_CODES } from '../../lib/format';
 
-const FEATURES = [
-  { title: 'Split any way', body: 'Equal shares, exact amounts or percentages — always accurate to the paisa.' },
-  { title: 'Know who owes whom', body: 'Live balances for every member, with the fewest repayments needed to settle up.' },
-  { title: 'Private by design', body: 'Only group members see a group. Every request is authorised on the server.' },
-  { title: 'Record repayments', body: 'Mark repayments as they happen. SpendCircle keeps the ledger, your bank moves the money.' },
+const FEATURES: Array<{ icon: LucideIcon; title: string; body: string }> = [
+  { icon: Split, title: 'Split any way', body: 'Equally, by exact amounts, percentages, shares or item by item — accurate to the last paisa.' },
+  { icon: Scale, title: 'Know who owes whom', body: 'Live balances for every member and the fewest repayments needed to settle up.' },
+  { icon: Globe, title: 'Multi-currency', body: `${CURRENCY_CODES.length} currencies. Log a euro dinner in a rupee group and it’s converted for you.` },
+  { icon: ReceiptText, title: 'Receipts & comments', body: 'Attach the bill, discuss an expense, and see a full activity history for the group.' },
+  { icon: Repeat, title: 'Repeating expenses', body: 'Rent, subscriptions and bills are added automatically on schedule.' },
+  { icon: QrCode, title: 'Pay via UPI', body: 'Open your UPI app with the amount and payee already filled in.' },
+  { icon: FileDown, title: 'Reports & exports', body: 'Download CSVs or print a clean PDF report for any group.' },
+  { icon: WifiOff, title: 'Works offline', body: 'Install it like an app. Your latest balances stay readable without a connection.' },
 ];
 
+const STEPS: Array<{ icon: LucideIcon; title: string; body: string }> = [
+  { icon: UsersRound, title: 'Create a group', body: 'A trip, a flat, a dinner. Invite friends with a link.' },
+  { icon: Receipt, title: 'Add expenses', body: 'Who paid, how much, and how to split it. Takes seconds.' },
+  { icon: HandCoins, title: 'Settle up', body: 'Follow the suggested repayments and mark them done.' },
+];
+
+const SECURITY: Array<{ icon: LucideIcon; title: string; body: string }> = [
+  { icon: LockKeyhole, title: 'Private groups', body: 'Only members can see a group, and the server checks it on every request.' },
+  { icon: KeyRound, title: 'Strong sign-in', body: 'Argon2id password hashing, revocable sessions and alerts for unusual activity.' },
+  { icon: BadgeCheck, title: 'Audited admin access', body: 'Administrators can’t browse your finances without a recorded, specific reason.' },
+  { icon: Landmark, title: 'No bank access', body: 'SpendCircle is a ledger. It never holds or moves your money.' },
+];
+
+const BALANCES = [
+  { name: 'Asha', amount: 1000 },
+  { name: 'Rohan', amount: 200 },
+  { name: 'Meera', amount: -200 },
+  { name: 'Kabir', amount: -1000 },
+];
+
+const rupees = (n: number) => `₹${Math.abs(n).toLocaleString('en-IN')}.00`;
+
 export function LandingPage() {
+  const { canRegister } = useOutletContext<{ canRegister: boolean }>();
+
   return (
-    <div>
-      <section className="hero">
-        <div>
-          <p className="hero__eyebrow">Shared expenses, settled</p>
-          <h1 className="hero__title">Split the bill, not the friendship.</h1>
-          <p className="hero__lead">
-            Create a group for a trip, a flat or a dinner. Add expenses as they happen and SpendCircle works out each person’s share and the
-            simplest way to settle up.
-          </p>
-          <div className="hero__actions">
-            <Link to="/register" className="btn btn--primary btn--large">
-              Get started free
-            </Link>
-            <Link to="/login" className="btn btn--secondary btn--large">
-              Log in
-            </Link>
+    <div className="lp">
+      <section className="lp-hero">
+        <div className="lp-hero__glow" aria-hidden="true" />
+        <div className="lp-hero__inner">
+          <div className="lp-hero__copy">
+            <p className="lp-pill">
+              <Sparkles size={14} aria-hidden="true" />
+              Shared expenses, settled
+            </p>
+            <h1 className="lp-hero__title">
+              Split the bill, <span className="lp-highlight">not the friendship.</span>
+            </h1>
+            <p className="lp-hero__lead">
+              Create a group for a trip, a flat or a dinner. Add expenses as they happen and SpendCircle works out each person’s share — and the
+              simplest way to settle up.
+            </p>
+            <div className="lp-hero__actions">
+              {canRegister && (
+                <Link to="/register" className="btn btn--primary btn--large">
+                  Get started free
+                  <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+              )}
+              <Link to="/login" className="btn btn--secondary btn--large">
+                Log in
+              </Link>
+            </div>
+            <ul className="lp-hero__trust">
+              {['No bank details needed', 'Accurate to the paisa', 'Works on any device'].map((t) => (
+                <li key={t}>
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  {t}
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-        <div className="example-card" aria-label="Example group summary">
-          <p className="text-sm strong muted">Goa Trip · 4 members</p>
-          <ul className="list">
-            {[
-              ['Dinner', 'Asha paid', '₹2,000.00'],
-              ['Taxi', 'Rohan paid', '₹1,200.00'],
-              ['Groceries', 'Meera paid', '₹800.00'],
-            ].map(([what, who, amount]) => (
-              <li key={what} className="list-item list-item--nowrap">
-                <span>
-                  <span className="strong">{what}</span> <span className="muted">· {who}</span>
-                </span>
-                <span className="strong num">{amount}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="callout">
-            <p className="callout__title">Simplest way to settle</p>
-            <p>Kabir pays Asha ₹1,000.00</p>
-            <p>Meera pays Rohan ₹200.00</p>
-          </div>
+
+          <AppPreview />
         </div>
       </section>
-      <section className="features">
-        <div className="features__inner grid-4">
-          {FEATURES.map((f) => (
-            <div key={f.title}>
-              <h2 className="section-title">{f.title}</h2>
-              <p className="feature__text">{f.body}</p>
+
+      <section className="lp-stats" aria-label="At a glance">
+        <div className="lp-stats__inner">
+          {[
+            ['5', 'ways to split'],
+            [String(CURRENCY_CODES.length), 'currencies'],
+            ['1 tap', 'UPI repayments'],
+            ['0', 'access to your bank'],
+          ].map(([value, label]) => (
+            <div key={label} className="lp-stat">
+              <p className="lp-stat__value">{value}</p>
+              <p className="lp-stat__label">{label}</p>
             </div>
           ))}
         </div>
       </section>
+
+      <section id="features" className="lp-section">
+        <div className="lp-section__head">
+          <p className="lp-eyebrow">Features</p>
+          <h2 className="lp-section__title">Everything a shared wallet needs</h2>
+          <p className="lp-section__lead">From weekend trips to long-term flatmates, SpendCircle keeps the ledger straight so nobody has to.</p>
+        </div>
+        <div className="lp-features">
+          {FEATURES.map(({ icon: Icon, title, body }) => (
+            <article key={title} className="lp-feature">
+              <span className="lp-icon-tile" aria-hidden="true">
+                <Icon size={20} />
+              </span>
+              <h3 className="lp-feature__title">{title}</h3>
+              <p className="lp-feature__body">{body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="how-it-works" className="lp-section lp-section--tinted">
+        <div className="lp-section__head">
+          <p className="lp-eyebrow">How it works</p>
+          <h2 className="lp-section__title">Three steps to even</h2>
+        </div>
+        <ol className="lp-steps">
+          {STEPS.map(({ icon: Icon, title, body }, i) => (
+            <li key={title} className="lp-step">
+              <span className="lp-step__number" aria-hidden="true">
+                {i + 1}
+              </span>
+              <span className="lp-icon-tile lp-icon-tile--large" aria-hidden="true">
+                <Icon size={24} />
+              </span>
+              <h3 className="lp-feature__title">{title}</h3>
+              <p className="lp-feature__body">{body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="security" className="lp-security">
+        <div className="lp-security__inner">
+          <div className="lp-security__intro">
+            <span className="lp-icon-tile lp-icon-tile--gold lp-icon-tile--large" aria-hidden="true">
+              <ShieldCheck size={24} />
+            </span>
+            <h2 className="lp-section__title">Private by design</h2>
+            <p>Money between friends is personal. SpendCircle is built so that only the people in a group ever see it.</p>
+          </div>
+          <div className="lp-security__grid">
+            {SECURITY.map(({ icon: Icon, title, body }) => (
+              <div key={title} className="lp-security__item">
+                <Icon size={20} aria-hidden="true" />
+                <div>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-section">
+        <div className="lp-cta">
+          <div>
+            <h2 className="lp-cta__title">Start your first group in under a minute.</h2>
+            <p>Invite your friends, add the first expense, and let SpendCircle do the maths.</p>
+          </div>
+          <Link to={canRegister ? '/register' : '/login'} className="btn btn--large lp-cta__btn">
+            {canRegister ? 'Create your free account' : 'Log in'}
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** A miniature of the real group screen, so the landing page previews the app itself. */
+function AppPreview() {
+  const max = Math.max(...BALANCES.map((b) => Math.abs(b.amount)));
+  return (
+    <div className="lp-preview" aria-label="Preview of a SpendCircle group" role="img">
+      <div className="lp-preview__window">
+        <div className="lp-preview__chrome" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <p>spendcircle.app/app/groups</p>
+        </div>
+        <div className="lp-preview__header">
+          <span className="logo__mark">SC</span>
+          <strong>SpendCircle</strong>
+          <span className="avatar lp-preview__avatar">AS</span>
+        </div>
+        <div className="lp-preview__body">
+          <div className="lp-preview__rail" aria-hidden="true">
+            <span className="is-active">
+              <LayoutDashboard size={16} />
+            </span>
+            <span>
+              <UsersRound size={16} />
+            </span>
+            <span>
+              <UserRound size={16} />
+            </span>
+            <span>
+              <ShieldCheck size={16} />
+            </span>
+          </div>
+          <div className="lp-preview__content">
+            <div className="lp-preview__title">
+              <strong>Goa Trip</strong>
+              <span className="badge badge--gold">Owner</span>
+              <span className="badge badge--neutral">INR</span>
+            </div>
+            <div className="lp-preview__stats">
+              <div>
+                <p>Total spent</p>
+                <strong>₹4,000.00</strong>
+              </div>
+              <div>
+                <p>You are owed</p>
+                <strong className="money--positive">₹1,000.00</strong>
+              </div>
+            </div>
+            <ul className="lp-preview__balances">
+              {BALANCES.map((b) => (
+                <li key={b.name}>
+                  <span>{b.name}</span>
+                  <span className="lp-preview__bar">
+                    <span
+                      className={b.amount > 0 ? 'lp-preview__fill lp-preview__fill--pos' : 'lp-preview__fill lp-preview__fill--neg'}
+                      style={{ width: `${(Math.abs(b.amount) / max) * 100}%` }}
+                    />
+                  </span>
+                  <span className={b.amount > 0 ? 'money--positive' : 'money--negative'}>
+                    {b.amount > 0 ? '+' : '−'}
+                    {rupees(b.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="callout lp-preview__settle">
+              <p className="callout__title">Simplest way to settle</p>
+              <p>Kabir pays Asha ₹1,000.00</p>
+              <p>Meera pays Rohan ₹200.00</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="lp-float lp-float--top" aria-hidden="true">
+        <span className="lp-icon-tile lp-icon-tile--small">
+          <Receipt size={14} />
+        </span>
+        <span>
+          <strong>Dinner · ₹2,000</strong>
+          <small>Added by Asha · split 4 ways</small>
+        </span>
+      </div>
+      <div className="lp-float lp-float--bottom" aria-hidden="true">
+        <CheckCircle2 size={18} className="money--positive" />
+        <span>
+          <strong>Meera paid Rohan</strong>
+          <small>₹200.00 · settled</small>
+        </span>
+      </div>
     </div>
   );
 }

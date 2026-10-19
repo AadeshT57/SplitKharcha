@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -47,7 +48,8 @@ export function ExpenseDetailPage() {
   return (
     <CurrencyContext.Provider value={expense.currency}>
       <Link to={`/app/groups/${groupId}`} className="back-link">
-        ← {group?.name ?? 'Back to group'}
+        <ArrowLeft size={16} aria-hidden="true" />
+        {group?.name ?? 'Back to group'}
       </Link>
       <div className="group-header">
         <div>

@@ -56,6 +56,10 @@ function describe(e: ActivityEvent, groupId: string, currentUserId: string): Rea
       return <>{who} recorded a repayment: {settlement}</>;
     case 'SETTLEMENT_DELETED':
       return <>{who} deleted a repayment</>;
+    case 'SETTLEMENT_CONFIRMED':
+      return <>{who} confirmed receiving {settlement}</>;
+    case 'SETTLEMENT_REJECTED':
+      return <>{who} said this repayment didn’t arrive: {settlement}</>;
     case 'ATTACHMENT_ADDED':
       return <>{who} attached a receipt to {expense}</>;
     case 'ATTACHMENT_REMOVED':

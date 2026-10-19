@@ -36,6 +36,16 @@ export async function sendPaymentReminder(req: Request, debtorId: string): Promi
   );
   if (!transfer) throw badRequest('NOTHING_OWED', `${debtor.user.name} does not owe you anything in this group`);
 
+  const awaitingYou = await prisma.settlement.count({
+    where: { groupId, fromUserId: debtorId, toUserId: auth.user.id, status: 'PENDING' },
+  });
+  if (awaitingYou > 0) {
+    throw badRequest(
+      'REPAYMENT_AWAITING_YOU',
+      `${debtor.user.name} has recorded a repayment to you. Confirm or reject it before sending a reminder.`,
+    );
+  }
+
   if (!debtor.user.emailReminders || debtor.user.status !== 'ACTIVE') return { sent: false, reason: 'OPTED_OUT' };
 
   const recent = await prisma.paymentReminder.findFirst({

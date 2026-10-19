@@ -27,6 +27,41 @@
   outline-offset: 2px;
 }
 
+/* ── Two-step verification ─────────────────────────────────────────────────── */
+
+.mfa-setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.mfa-setup__qr {
+  border-radius: var(--radius-md);
+  /* QR codes need a light quiet zone to scan, even in dark mode. */
+  background: #fff;
+  padding: 6px;
+  border: 1px solid var(--line);
+}
+
+.mfa-setup__secret,
+.recovery-codes code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.06em;
+  word-break: break-all;
+}
+
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
 /* ── Segmented variants ────────────────────────────────────────────────────── */
 
 .segmented--wrap .segmented__option {
@@ -58,10 +93,8 @@
   display: none;
 }
 
-.menu > summary::after {
-  content: '▾';
-  margin-left: var(--space-1);
-  font-size: var(--text-xs);
+.menu[open] > summary .menu__chevron {
+  transform: rotate(180deg);
 }
 
 .menu__list {
@@ -80,6 +113,9 @@
 }
 
 .menu__list a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
   color: var(--ink);
@@ -91,6 +127,25 @@
 .menu__list a:focus-visible {
   background: var(--row-hover);
   outline: none;
+}
+
+/* ── Live exchange rate ────────────────────────────────────────────────────── */
+
+.rate-live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: calc(var(--space-2) * -1);
+}
+
+.rate-live__note {
+  font-size: var(--text-xs);
+  color: var(--ink-60);
+}
+
+.rate-live__note--error {
+  color: var(--clay);
 }
 
 /* ── Itemised split ────────────────────────────────────────────────────────── */
@@ -384,8 +439,9 @@
   }
 
   .no-print,
-  .sidenav,
-  .sidenav-bar,
+  .portal-header,
+  .portal-sidebar,
+  .portal-backdrop,
   .site-header,
   .site-footer,
   .offline-banner,
@@ -393,12 +449,15 @@
     display: none !important;
   }
 
-  .app-shell {
+  .portal {
     display: block;
+    height: auto;
+    overflow: visible;
     background: #fff;
   }
 
-  .app-main {
+  .portal-main {
+    overflow: visible;
     padding: 0;
   }
 

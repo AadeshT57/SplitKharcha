@@ -1,3 +1,4 @@
+import { Archive, FolderOpen, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, Field, Modal, Money, PageHeader, Select, Spinner, Tabs, TextField, Textarea } from '../../components/ui';
@@ -15,11 +16,20 @@ export function GroupsPage() {
 
   return (
     <>
-      <PageHeader title="Groups" description="Trips, households and anything else you share costs for." actions={<Button onClick={() => setCreating(true)}>New group</Button>} />
+      <PageHeader
+        title="Groups"
+        description="Trips, households and anything else you share costs for."
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <Plus size={16} aria-hidden="true" />
+            New group
+          </Button>
+        }
+      />
       <Tabs
         tabs={[
-          { id: 'active', label: 'Active' },
-          { id: 'archived', label: 'Archived' },
+          { id: 'active', label: 'Active', icon: FolderOpen },
+          { id: 'archived', label: 'Archived', icon: Archive },
         ]}
         active={filter}
         onChange={setFilter}
@@ -38,7 +48,7 @@ export function GroupsPage() {
           {data.groups.map((g) => (
             <li key={g.id}>
               <Link to={`/app/groups/${g.id}`} className="group-card-link">
-                <Card as="article" className="group-card">
+                <Card as="div" className="group-card">
                   <div className="row-between nowrap align-start">
                     <h2 className="section-title">{g.name}</h2>
                     {g.myRole === 'OWNER' && <Badge tone="gold">Owner</Badge>}

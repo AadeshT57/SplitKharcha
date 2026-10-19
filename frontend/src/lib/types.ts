@@ -46,6 +46,7 @@ export type GroupDetail = {
   myRole: GroupRole;
   totalSpentPaise: number;
   expenseCount: number;
+  repaymentsAwaitingMe: number;
 };
 
 export type ExpenseSplit = { userId: string; name: string; sharePaise: number; basisPoints: number | null; shares: number | null };
@@ -126,16 +127,44 @@ export type SecurityAlert = {
   acknowledgedBy: UserRef | null;
 };
 
-export type Balance = { userId: string; name: string; netPaise: number; isMember: boolean };
+export type Balance = {
+  userId: string;
+  name: string;
+  netPaise: number;
+  /** Repayments awaiting confirmation; not yet part of netPaise. */
+  pendingOutPaise: number;
+  pendingInPaise: number;
+  isMember: boolean;
+};
 export type SuggestedTransfer = {
   fromUserId: string;
   toUserId: string;
   fromName: string;
   toName: string;
   amountPaise: number;
+  pendingPaise: number;
   toUpiId: string | null;
   canRemind: boolean;
 };
+export type PendingRepaymentTotal = {
+  fromUserId: string;
+  toUserId: string;
+  fromName: string;
+  toName: string;
+  amountPaise: number;
+  count: number;
+};
+export type BalancesResponse = {
+  currency: string;
+  balances: Balance[];
+  suggestedTransfers: SuggestedTransfer[];
+  pendingRepayments: PendingRepaymentTotal[];
+};
+
+export type PaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CARD' | 'OTHER';
+export type RepaymentWarning =
+  | { code: 'DUPLICATE_PENDING'; settlementId: string; createdByName: string }
+  | { code: 'OVERPAYMENT'; outstandingPaise: number };
 
 export type Settlement = {
   id: string;
@@ -144,11 +173,22 @@ export type Settlement = {
   toUser: UserRef;
   amountPaise: number;
   settledOn: string;
+  method: PaymentMethod;
   note: string | null;
+  reference: string | null;
+  status: SettlementStatus;
+  respondedAt: string | null;
+  respondedBy: UserRef | null;
+  rejectReason: string | null;
   createdBy: UserRef;
   createdAt: string;
+  canRespond: boolean;
+  canAskToConfirm: boolean;
+  askToConfirmAfter: string | null;
   canDelete: boolean;
 };
+
+export type SettlementStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED';
 
 export type Invitation = { id: string; expiresAt: string; maxUses: number; useCount: number; createdAt: string; invitedBy: UserRef };
 
@@ -193,7 +233,6 @@ export type AdminUser = {
   mfaEnabledAt: string | null;
   lastLoginAt: string | null;
   createdAt: string;
-  groupCount?: number;
 };
 
 export type AuditLogEntry = {

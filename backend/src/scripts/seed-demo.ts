@@ -124,7 +124,34 @@ async function main() {
     ],
   });
   await prisma.settlement.create({
-    data: { groupId: goa.id, fromUserId: rohan.id, toUserId: asha.id, amountPaise: 150000, settledOn: daysAgo(5), createdById: rohan.id, note: 'UPI' },
+    data: {
+      groupId: goa.id,
+      fromUserId: rohan.id,
+      toUserId: asha.id,
+      amountPaise: 150000,
+      settledOn: daysAgo(5),
+      createdById: rohan.id,
+      method: 'UPI',
+      reference: '412398765432',
+      status: 'CONFIRMED',
+      respondedAt: daysAgo(4),
+      respondedById: asha.id,
+    },
+  });
+  await prisma.settlement.create({
+    data: {
+      groupId: goa.id,
+      fromUserId: meera.id,
+      toUserId: asha.id,
+      amountPaise: 50000,
+      settledOn: daysAgo(1),
+      createdById: meera.id,
+      method: 'CASH',
+      note: 'Handed over at the airport',
+      status: 'PENDING',
+      // Back-dated so the demo can show "Ask to confirm".
+      createdAt: daysAgo(1),
+    },
   });
 
   const lunch = await addExpense(goa.id, 'Beach shack lunch', 'FOOD', undefined, meera.id, daysAgo(10), {

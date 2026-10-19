@@ -1,12 +1,12 @@
 import { createApp } from './app.js';
-import { env } from './config/env.js';
+import { env, loadedEnvFiles } from './config/env.js';
 import { startScheduler } from './jobs/scheduler.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 
 const app = createApp();
 const server = app.listen(env.PORT, () => {
-  logger.info({ port: env.PORT, env: env.NODE_ENV }, 'SpendCircle API listening');
+  logger.info({ port: env.PORT, env: env.NODE_ENV, settingsFrom: loadedEnvFiles }, 'SpendCircle API listening');
 });
 const stopScheduler = env.JOBS_ENABLED ? startScheduler() : () => undefined;
 

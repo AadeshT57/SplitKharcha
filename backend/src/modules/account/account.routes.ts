@@ -1,15 +1,26 @@
 import type { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
-import { conflict, forbidden, notFound, unauthorized } from '../../common/errors.js';
+import { env } from '../../config/env.js';
+import { badRequest, conflict, forbidden, notFound, unauthorized } from '../../common/errors.js';
 import { authOf, requireAuth } from '../../common/middleware/auth.js';
 import { limiters } from '../../common/middleware/rateLimit.js';
 import { nameSchema, param, parseBody, passwordSchema } from '../../common/validation.js';
+import { decryptSecret, encryptSecret } from '../../lib/crypto.js';
 import { logger } from '../../lib/logger.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { prisma } from '../../lib/prisma.js';
+import { generateTotpSecret, otpauthUri, verifyTotp } from '../../lib/totp.js';
 import { AuditActions, audit } from '../audit/audit.service.js';
-import { clearSessionCookie, createSession, isRecentSignIn, revokeUserSessions, setSessionCookie } from '../auth/session.service.js';
+import { acceptAnyFactor, issueRecoveryCodes, remainingRecoveryCodes } from '../auth/mfa.service.js';
+import {
+  type AuthContext,
+  clearSessionCookie,
+  createSession,
+  isRecentSignIn,
+  revokeUserSessions,
+  setSessionCookie,
+} from '../auth/session.service.js';
 import { emailService } from '../email/email.service.js';
 import { netBalancesForGroups } from '../finance/balances.repository.js';
 
@@ -80,6 +91,117 @@ accountRouter.post('/change-password', limiters.sensitive, async (req, res) => {
   setSessionCookie(res, token, auth.sessionPersistent);
   emailService.sendPasswordChanged(user.email).catch((err: unknown) => logger.error({ err }, 'Notification failed'));
   res.json({ message: user.passwordHash ? 'Password changed. Other devices have been signed out.' : 'Password set. You can now also log in with it.' });
+});
+
+// ── Two-step verification ─────────────────────────────────────────────────────
+
+async function confirmIdentity(auth: AuthContext, password: string | undefined) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.user.id }, select: { passwordHash: true } });
+  if (user.passwordHash) {
+    if (!password || !(await verifyPassword(user.passwordHash, password))) {
+      throw unauthorized('Password is incorrect', 'INVALID_CREDENTIALS');
+    }
+  } else if (!isRecentSignIn(auth)) {
+    throw reauthRequired();
+  }
+}
+
+const mfaRequiredFor = (auth: AuthContext) => auth.user.role === 'ADMIN' && env.ADMIN_MFA_REQUIRED;
+const invalidCode = () => unauthorized('The code is invalid or was already used', 'MFA_INVALID');
+const optionalPassword = z.string().min(1).max(128).optional();
+const anyCode = z.string().trim().min(6, 'Enter a code').max(20);
+
+accountRouter.get('/mfa', async (req, res) => {
+  const auth = authOf(req);
+  res.json({
+    enabled: auth.user.mfaEnabled,
+    required: mfaRequiredFor(auth),
+    recoveryCodesRemaining: auth.user.mfaEnabled ? await remainingRecoveryCodes(auth.user.id) : 0,
+  });
+});
+
+accountRouter.post('/mfa/setup', limiters.sensitive, async (req, res) => {
+  const auth = authOf(req);
+  const { password } = parseBody(z.object({ password: optionalPassword }), req);
+  if (auth.user.mfaEnabled) throw conflict('MFA_ALREADY_ENABLED', 'Two-step verification is already on');
+  await confirmIdentity(auth, password);
+
+  const secret = generateTotpSecret();
+  await prisma.user.update({ where: { id: auth.user.id }, data: { mfaPendingSecretEnc: encryptSecret(secret) } });
+  res.json({ secret, otpauthUri: otpauthUri(secret, auth.user.email) });
+});
+
+accountRouter.post('/mfa/enable', limiters.sensitive, async (req, res) => {
+  const auth = authOf(req);
+  const { code } = parseBody(z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') }), req);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.user.id }, select: { mfaPendingSecretEnc: true, mfaEnabledAt: true } });
+  if (user.mfaEnabledAt) throw conflict('MFA_ALREADY_ENABLED', 'Two-step verification is already on');
+  if (!user.mfaPendingSecretEnc) throw badRequest('MFA_SETUP_EXPIRED', 'Start the setup again');
+
+  const step = verifyTotp(decryptSecret(user.mfaPendingSecretEnc), code);
+  if (step === null) throw invalidCode();
+
+  const recoveryCodes = await prisma.$transaction(async (tx) => {
+    // Conditional on the pending secret so two concurrent confirmations cannot both enrol.
+    const promoted = await tx.user.updateMany({
+      where: { id: auth.user.id, mfaEnabledAt: null, mfaPendingSecretEnc: user.mfaPendingSecretEnc },
+      data: { mfaSecretEnc: user.mfaPendingSecretEnc, mfaPendingSecretEnc: null, mfaEnabledAt: new Date(), mfaLastUsedStep: step },
+    });
+    if (promoted.count !== 1) throw conflict('MFA_ALREADY_ENABLED', 'Two-step verification is already on');
+    const codes = await issueRecoveryCodes(tx, auth.user.id);
+    // Other devices signed in without the second step.
+    await revokeUserSessions(tx, auth.user.id, { exceptSessionId: auth.sessionId });
+    await audit({ action: AuditActions.MFA_ENABLED, actorId: auth.user.id, targetId: auth.user.id, req }, tx);
+    return codes;
+  });
+
+  emailService.sendMfaChanged(auth.user.email, 'enabled').catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  res.json({ recoveryCodes });
+});
+
+async function enabledSecret(auth: AuthContext): Promise<string> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.user.id }, select: { mfaSecretEnc: true, mfaEnabledAt: true } });
+  if (!user.mfaEnabledAt || !user.mfaSecretEnc) throw badRequest('MFA_NOT_ENABLED', 'Two-step verification is not on');
+  return user.mfaSecretEnc;
+}
+
+accountRouter.post('/mfa/disable', limiters.sensitive, async (req, res) => {
+  const auth = authOf(req);
+  const { password, code } = parseBody(z.object({ password: optionalPassword, code: anyCode }), req);
+  if (mfaRequiredFor(auth)) {
+    throw forbidden('Administrators must keep two-step verification on', 'MFA_REQUIRED_FOR_ROLE');
+  }
+  const secretEnc = await enabledSecret(auth);
+  await confirmIdentity(auth, password);
+  if (!(await acceptAnyFactor(auth.user.id, secretEnc, code))) throw invalidCode();
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: auth.user.id },
+      data: { mfaSecretEnc: null, mfaPendingSecretEnc: null, mfaEnabledAt: null, mfaLastUsedStep: null },
+    });
+    await tx.mfaRecoveryCode.deleteMany({ where: { userId: auth.user.id } });
+    await audit({ action: AuditActions.MFA_DISABLED, actorId: auth.user.id, targetId: auth.user.id, req }, tx);
+  });
+
+  emailService.sendMfaChanged(auth.user.email, 'disabled').catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  res.json({ message: 'Two-step verification is off.' });
+});
+
+accountRouter.post('/mfa/recovery-codes', limiters.sensitive, async (req, res) => {
+  const auth = authOf(req);
+  const { code } = parseBody(z.object({ code: anyCode }), req);
+  const secretEnc = await enabledSecret(auth);
+  if (!(await acceptAnyFactor(auth.user.id, secretEnc, code))) throw invalidCode();
+
+  const recoveryCodes = await prisma.$transaction(async (tx) => {
+    const codes = await issueRecoveryCodes(tx, auth.user.id);
+    await audit({ action: AuditActions.MFA_RECOVERY_CODES_REGENERATED, actorId: auth.user.id, targetId: auth.user.id, req }, tx);
+    return codes;
+  });
+
+  emailService.sendMfaChanged(auth.user.email, 'codes-regenerated').catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  res.json({ recoveryCodes });
 });
 
 const profileSchema = z.object({ name: nameSchema });
@@ -186,6 +308,9 @@ accountRouter.get('/export', limiters.exports, async (req, res) => {
         amountPaise: true,
         settledOn: true,
         note: true,
+        method: true,
+        reference: true,
+        status: true,
         fromUser: { select: { name: true } },
         toUser: { select: { name: true } },
       },
@@ -282,6 +407,12 @@ accountRouter.post('/delete', limiters.sensitive, async (req, res) => {
     await tx.invitation.updateMany({ where: { invitedById: userId, revokedAt: null }, data: { revokedAt: new Date() } });
     await tx.passwordResetToken.deleteMany({ where: { userId } });
     await tx.emailVerificationToken.deleteMany({ where: { userId } });
+    await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
+    // Unconfirmed repayments could never be answered once the account is gone.
+    await tx.settlement.updateMany({
+      where: { status: 'PENDING', OR: [{ fromUserId: userId }, { toUserId: userId }] },
+      data: { status: 'REJECTED', respondedAt: new Date(), rejectReason: 'Account deleted' },
+    });
     await revokeUserSessions(tx, userId);
     await tx.user.update({
       where: { id: userId },
@@ -292,6 +423,7 @@ accountRouter.post('/delete', limiters.sensitive, async (req, res) => {
         googleSub: null,
         upiId: null,
         mfaSecretEnc: null,
+        mfaPendingSecretEnc: null,
         mfaEnabledAt: null,
         mfaLastUsedStep: null,
         emailReminders: false,
@@ -300,16 +432,7 @@ accountRouter.post('/delete', limiters.sensitive, async (req, res) => {
         deletedAt: new Date(),
       },
     });
-    await audit(
-      {
-        action: AuditActions.ACCOUNT_DELETED,
-        actorId: userId,
-        targetId: userId,
-        metadata: { groupsDeleted: soleMemberGroups.length, groupsLeft: groupIds.length - soleMemberGroups.length },
-        req,
-      },
-      tx,
-    );
+    await audit({ action: AuditActions.ACCOUNT_DELETED, actorId: userId, targetId: userId, req }, tx);
     return { groupsDeleted: soleMemberGroups.length };
   });
 

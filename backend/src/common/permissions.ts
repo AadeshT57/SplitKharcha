@@ -1,7 +1,7 @@
 import type { AppRole, GroupRole } from '@prisma/client';
 
-// Application-level permissions. Admin capabilities deliberately exclude customer financial data;
-// the only path to it is the exceptional, reason-required, audited access endpoint.
+// Application-level permissions. No admin permission reaches customers' groups, expenses,
+// repayments or balances: those are readable only by the group's own members.
 export const APP_PERMISSIONS = {
   ADMIN: [
     'admin.dashboard.view',
@@ -10,7 +10,6 @@ export const APP_PERMISSIONS = {
     'admin.audit.read',
     'admin.reports.view',
     'admin.settings.manage',
-    'admin.financial.exceptionalAccess',
     'admin.alerts.manage',
   ],
   CUSTOMER: ['groups.use', 'invitations.accept'],

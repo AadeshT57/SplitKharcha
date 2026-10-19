@@ -5,6 +5,7 @@ type Row = { group_id: string; user_id: string; net: bigint };
 /**
  * Net balance per (group, user) aggregated in PostgreSQL.
  * Same convention as computeNetBalances: positive = owed money, negative = owes money.
+ * Only repayments the recipient has confirmed count.
  */
 export async function netBalancesForGroups(
   groupIds: string[],
@@ -23,10 +24,10 @@ export async function netBalancesForGroups(
        WHERE e.group_id = ANY(${groupIds}::text[])
       UNION ALL
       SELECT st.group_id, st.from_user_id, st.amount_paise::bigint
-        FROM settlements st WHERE st.group_id = ANY(${groupIds}::text[])
+        FROM settlements st WHERE st.group_id = ANY(${groupIds}::text[]) AND st.status = 'CONFIRMED'
       UNION ALL
       SELECT st.group_id, st.to_user_id, -st.amount_paise::bigint
-        FROM settlements st WHERE st.group_id = ANY(${groupIds}::text[])
+        FROM settlements st WHERE st.group_id = ANY(${groupIds}::text[]) AND st.status = 'CONFIRMED'
     )
     SELECT group_id, user_id, SUM(delta)::bigint AS net
       FROM entries

@@ -9,6 +9,7 @@ import { authenticate, requireActive, requireAuth, requirePermission } from './c
 import { csrfProtection } from './common/middleware/csrf.js';
 import { errorHandler, notFoundHandler } from './common/middleware/errorHandler.js';
 import { limiters } from './common/middleware/rateLimit.js';
+import { jobsRouter } from './jobs/jobs.routes.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 import { accountRouter } from './modules/account/account.routes.js';
@@ -16,6 +17,7 @@ import { adminRouter } from './modules/admin/admin.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { googleEnabled, googleRouter } from './modules/auth/google.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
+import { fxRouter } from './modules/fx/fx.routes.js';
 import { groupsRouter } from './modules/groups/groups.routes.js';
 import { invitationsRouter } from './modules/invitations/invitations.routes.js';
 import { getSettings } from './modules/settings/settings.service.js';
@@ -68,6 +70,9 @@ export function createApp() {
     }
   });
 
+  // ── Internal machine-to-machine endpoints (bearer token, no cookies) ──
+  app.use('/api/internal/jobs', jobsRouter);
+
   // ── Versioned API ──
   const v1 = Router();
   v1.use(limiters.global);
@@ -88,6 +93,7 @@ export function createApp() {
   v1.use('/dashboard', ...customer, dashboardRouter);
   v1.use('/invitations', ...customer, invitationsRouter);
   v1.use('/groups', ...customer, groupsRouter);
+  v1.use('/fx', ...customer, fxRouter);
 
   // Admin area: every route additionally checks its own specific permission.
   v1.use('/admin', requireAuth, requireActive, requirePermission('admin.dashboard.view'), adminRouter);

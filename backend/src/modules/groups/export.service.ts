@@ -36,19 +36,25 @@ export async function buildGroupCsv(groupId: string, kind: 'expenses' | 'settlem
         settledOn: true,
         amountPaise: true,
         note: true,
+        method: true,
+        reference: true,
+        status: true,
         fromUser: { select: { name: true } },
         toUser: { select: { name: true } },
         createdBy: { select: { name: true } },
       },
     });
     const rows = [
-      ['Date', 'From', 'To', 'Amount', 'Currency', 'Note', 'Recorded by'],
+      ['Date', 'From', 'To', 'Amount', 'Currency', 'Status', 'Method', 'Reference', 'Note', 'Recorded by'],
       ...settlements.map((s) => [
         s.settledOn.toISOString().slice(0, 10),
         s.fromUser.name,
         s.toUser.name,
         money(s.amountPaise),
         group.currency,
+        s.status,
+        s.method,
+        s.reference,
         s.note,
         s.createdBy.name,
       ]),
@@ -138,8 +144,9 @@ export async function buildGroupReport(groupId: string) {
       take: MAX_EXPORT_ROWS,
       select: { id: true, expenseDate: true, description: true, category: true, amountPaise: true, splitType: true, paidBy: { select: { name: true } } },
     }),
+    // The statement lists only repayments that count towards the balances above.
     prisma.settlement.findMany({
-      where: { groupId },
+      where: { groupId, status: 'CONFIRMED' },
       orderBy: [{ settledOn: 'asc' }, { createdAt: 'asc' }],
       take: MAX_EXPORT_ROWS,
       select: { id: true, settledOn: true, amountPaise: true, fromUser: { select: { name: true } }, toUser: { select: { name: true } } },

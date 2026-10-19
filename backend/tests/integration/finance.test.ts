@@ -1,8 +1,8 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../../src/lib/prisma.js';
 import { computeNetBalances } from '../../src/modules/finance/balances.js';
 import { netBalancesForGroup } from '../../src/modules/finance/balances.repository.js';
-import { type TestCustomer, createCustomer, createGroup, equalExpense, resetDatabase } from '../helpers.js';
+import { type TestCustomer, createCustomer, createGroup, equalExpense, lastEmailTo, resetDatabase } from '../helpers.js';
 
 afterAll(() => prisma.$disconnect());
 
@@ -155,10 +155,14 @@ describe('expenses and balances', () => {
         .post(`${base}/expenses`, equalExpense(payer.id, participants.length ? participants : [payer.id], 1 + Math.floor(rand() * 99999)))
         .expect(201);
     }
-    await rohan.client.post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1234, settledOn: '2026-09-20' }).expect(201);
+    const ack = { acknowledgeWarnings: true };
+    await asha.client.post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1234, settledOn: '2026-09-20', ...ack }).expect(201);
+    // Awaiting confirmation, so it must not count.
+    await meera.client.post(`${base}/settlements`, { fromUserId: meera.id, toUserId: kabir.id, amountPaise: 777, settledOn: '2026-09-21', ...ack }).expect(201);
 
     const expenses = await prisma.expense.findMany({ where: { groupId }, include: { splits: true } });
-    const settlements = await prisma.settlement.findMany({ where: { groupId } });
+    const settlements = await prisma.settlement.findMany({ where: { groupId, status: 'CONFIRMED' } });
+    expect(settlements).toHaveLength(1);
     const pure = computeNetBalances(ids(), expenses, settlements);
     const sql = await netBalancesForGroup(groupId);
     for (const id of ids()) expect(sql.get(id) ?? 0).toBe(pure.get(id));
@@ -195,11 +199,157 @@ describe('settlements', () => {
     await asha.client.post(`${base}/expenses`, equalExpense(asha.id, ids(), 4000)).expect(201);
   });
 
-  it('records a repayment and updates balances', async () => {
-    await rohan.client.post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15' }).expect(201);
-    const res = await asha.client.get(`${base}/balances`);
-    expect(balanceOf(res.body, rohan.id)).toBe(0);
-    expect(balanceOf(res.body, asha.id)).toBe(2000);
+  it('a repayment recorded by the recipient counts immediately', async () => {
+    const res = await asha.client
+      .post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15' })
+      .expect(201);
+    expect(res.body.settlement.status).toBe('CONFIRMED');
+    const balances = await asha.client.get(`${base}/balances`);
+    expect(balanceOf(balances.body, rohan.id)).toBe(0);
+    expect(balanceOf(balances.body, asha.id)).toBe(2000);
+  });
+
+  it('a repayment recorded by the payer waits for the recipient to confirm', async () => {
+    const res = await rohan.client
+      .post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15', reference: '412345678901' })
+      .expect(201);
+    const id = res.body.settlement.id as string;
+    expect(res.body.settlement).toMatchObject({ status: 'PENDING', reference: '412345678901', canRespond: false });
+    expect(balanceOf((await asha.client.get(`${base}/balances`)).body, rohan.id)).toBe(-1000);
+    await vi.waitFor(() => expect(lastEmailTo(asha.email).text).toContain('412345678901'));
+
+    const list = await asha.client.get(`${base}/settlements`).expect(200);
+    expect(list.body.awaitingYou).toBe(1);
+    expect(list.body.settlements[0].canRespond).toBe(true);
+
+    // Neither the payer nor a bystander can confirm on the recipient's behalf.
+    await rohan.client.post(`${base}/settlements/${id}/confirm`).expect(403);
+    await meera.client.post(`${base}/settlements/${id}/confirm`).expect(403);
+
+    const confirmed = await asha.client.post(`${base}/settlements/${id}/confirm`).expect(200);
+    expect(confirmed.body.settlement).toMatchObject({ status: 'CONFIRMED', respondedBy: { id: asha.id } });
+    expect(balanceOf((await asha.client.get(`${base}/balances`)).body, rohan.id)).toBe(0);
+
+    const again = await asha.client.post(`${base}/settlements/${id}/confirm`);
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('ALREADY_RESPONDED');
+  });
+
+  it('a rejected repayment never changes balances and the payer is told', async () => {
+    const res = await rohan.client.post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15' });
+    const id = res.body.settlement.id as string;
+    const rejected = await asha.client.post(`${base}/settlements/${id}/reject`, { reason: 'Not in my account yet' }).expect(200);
+    expect(rejected.body.settlement).toMatchObject({ status: 'REJECTED', rejectReason: 'Not in my account yet' });
+    expect(balanceOf((await asha.client.get(`${base}/balances`)).body, rohan.id)).toBe(-1000);
+    await vi.waitFor(() => expect(lastEmailTo(rohan.email).text).toContain('Not in my account yet'));
+    await asha.client.post(`${base}/settlements/${id}/confirm`).expect(409);
+  });
+
+  it('validates the transaction reference', async () => {
+    const body = { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15' };
+    await rohan.client.post(`${base}/settlements`, { ...body, reference: '<script>' }).expect(400);
+    await rohan.client.post(`${base}/settlements`, { ...body, reference: 'x'.repeat(36) }).expect(400);
+    const blank = await rohan.client.post(`${base}/settlements`, { ...body, reference: '' }).expect(201);
+    expect(blank.body.settlement.reference).toBeNull();
+  });
+
+  it('a member with a repayment awaiting confirmation cannot be removed', async () => {
+    await asha.client.post(`${base}/settlements`, { fromUserId: kabir.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15' }).expect(201);
+    await kabir.client
+      .post(`${base}/settlements`, { fromUserId: kabir.id, toUserId: meera.id, amountPaise: 10, settledOn: '2026-09-15', acknowledgeWarnings: true })
+      .expect(201);
+    const res = await asha.client.delete(`${base}/members/${kabir.id}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('PENDING_REPAYMENT');
+  });
+
+  it('records the payment method and checks the reference against it', async () => {
+    const body = { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15' };
+    const fieldError = async (extra: object) => {
+      const res = await rohan.client.post(`${base}/settlements`, { ...body, ...extra }).expect(400);
+      return res.body.error.details[0].path as string;
+    };
+    expect(await fieldError({ method: 'CASH', reference: '412345678901' })).toBe('reference');
+    expect(await fieldError({ method: 'UPI', reference: 'ABC123' })).toBe('reference');
+    expect(await fieldError({ method: 'BANK_TRANSFER', reference: 'AB' })).toBe('reference');
+    expect(await fieldError({ method: 'CHEQUE' })).toBe('method');
+
+    const cash = await rohan.client.post(`${base}/settlements`, { ...body, method: 'CASH', note: 'At dinner' }).expect(201);
+    expect(cash.body.settlement).toMatchObject({ method: 'CASH', reference: null, status: 'PENDING' });
+    await vi.waitFor(() => expect(lastEmailTo(asha.email).text).toContain('by cash'));
+    expect((await rohan.client.post(`${base}/settlements`, body).expect(409)).body.error.code).toBe('REPAYMENT_NEEDS_REVIEW');
+  });
+
+  it('a transaction reference cannot be reused for another repayment between the same people', async () => {
+    const body = { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 500, settledOn: '2026-09-15', method: 'UPI', reference: '412345678901' };
+    await rohan.client.post(`${base}/settlements`, body).expect(201);
+    const reused = await rohan.client.post(`${base}/settlements`, { ...body, acknowledgeWarnings: true }).expect(400);
+    expect(reused.body.error.details[0].path).toBe('reference');
+    // Once rejected, the reference is free again (for example after fixing a typo in the amount).
+    const pending = await prisma.settlement.findFirstOrThrow({ where: { reference: '412345678901' } });
+    await asha.client.post(`${base}/settlements/${pending.id}/reject`).expect(200);
+    await rohan.client.post(`${base}/settlements`, body).expect(201);
+  });
+
+  it('warns before a duplicate or an overpayment, and records once acknowledged', async () => {
+    const body = { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15', method: 'CASH' };
+    await rohan.client.post(`${base}/settlements`, body).expect(201);
+
+    // Asha records the same cash handover herself without noticing Rohan already did.
+    const dup = await asha.client.post(`${base}/settlements`, body).expect(409);
+    expect(dup.body.error.code).toBe('REPAYMENT_NEEDS_REVIEW');
+    expect(dup.body.error.details.warnings.map((w: { code: string }) => w.code)).toEqual(['DUPLICATE_PENDING', 'OVERPAYMENT']);
+    expect(dup.body.error.details.warnings[1].outstandingPaise).toBe(0);
+
+    // Meera owes 1000; 1500 is more than that.
+    const over = await meera.client.post(`${base}/settlements`, { ...body, fromUserId: meera.id, amountPaise: 1500 }).expect(409);
+    expect(over.body.error.details.warnings).toEqual([{ code: 'OVERPAYMENT', outstandingPaise: 1000 }]);
+    await meera.client.post(`${base}/settlements`, { ...body, fromUserId: meera.id, amountPaise: 1500, acknowledgeWarnings: true }).expect(201);
+    expect(await prisma.settlement.count({ where: { groupId } })).toBe(2);
+  });
+
+  it('shows repayments awaiting confirmation on the balances screen without counting them', async () => {
+    await rohan.client.post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 400, settledOn: '2026-09-15', method: 'CASH' });
+    const res = await asha.client.get(`${base}/balances`).expect(200);
+    expect(balanceOf(res.body, rohan.id)).toBe(-1000);
+    expect(res.body.balances.find((b: { userId: string }) => b.userId === rohan.id)).toMatchObject({ pendingOutPaise: 400, pendingInPaise: 0 });
+    expect(res.body.balances.find((b: { userId: string }) => b.userId === asha.id)).toMatchObject({ pendingInPaise: 400 });
+    const transfer = res.body.suggestedTransfers.find((t: { fromUserId: string }) => t.fromUserId === rohan.id);
+    expect(transfer).toMatchObject({ amountPaise: 1000, pendingPaise: 400, canRemind: false });
+    expect(res.body.pendingRepayments).toEqual([
+      { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 400, count: 1, fromName: 'Rohan', toName: 'Asha' },
+    ]);
+
+    // Asha can't nag Rohan to pay while his payment is waiting on her.
+    const remind = await asha.client.post(`${base}/reminders`, { userId: rohan.id });
+    expect(remind.body.error.code).toBe('REPAYMENT_AWAITING_YOU');
+  });
+
+  it('the payer can ask for confirmation once a day, but it is never confirmed automatically', async () => {
+    const res = await rohan.client.post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15', method: 'CASH' });
+    const id = res.body.settlement.id as string;
+    expect(res.body.settlement.canAskToConfirm).toBe(true);
+    // The recipient was just emailed, so the first nudge waits a day.
+    expect((await rohan.client.post(`${base}/settlements/${id}/ask-to-confirm`).expect(429)).body.error.code).toBe('ASK_TO_CONFIRM_TOO_SOON');
+
+    await prisma.settlement.update({ where: { id }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    await asha.client.post(`${base}/settlements/${id}/ask-to-confirm`).expect(403);
+    await meera.client.post(`${base}/settlements/${id}/ask-to-confirm`).expect(403);
+    const nudged = await rohan.client.post(`${base}/settlements/${id}/ask-to-confirm`).expect(200);
+    expect(nudged.body.settlement.status).toBe('PENDING');
+    await vi.waitFor(() => expect(lastEmailTo(asha.email).subject).toMatch(/^Reminder: did Rohan pay you/));
+    await rohan.client.post(`${base}/settlements/${id}/ask-to-confirm`).expect(429);
+
+    await asha.client.post(`${base}/settlements/${id}/confirm`).expect(200);
+    expect((await rohan.client.post(`${base}/settlements/${id}/ask-to-confirm`).expect(409)).body.error.code).toBe('ALREADY_RESPONDED');
+  });
+
+  it('a group cannot be archived while repayments await confirmation', async () => {
+    const res = await rohan.client.post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15', method: 'CASH' });
+    const blocked = await asha.client.post(`${base}/archive`).expect(400);
+    expect(blocked.body.error.code).toBe('PENDING_REPAYMENT');
+    await asha.client.post(`${base}/settlements/${res.body.settlement.id}/reject`).expect(200);
+    await asha.client.post(`${base}/archive`).expect(204);
   });
 
   it('rejects paying yourself', async () => {
@@ -213,9 +363,20 @@ describe('settlements', () => {
     await asha.client.post(`${base}/settlements`, body).expect(201);
   });
 
-  it('deleting a settlement restores the balance', async () => {
+  it('a confirmed repayment can only be withdrawn by the payer', async () => {
     const st = await rohan.client.post(`${base}/settlements`, { fromUserId: rohan.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15' });
+    await asha.client.post(`${base}/settlements/${st.body.settlement.id}/confirm`).expect(200);
+    expect(balanceOf((await asha.client.get(`${base}/balances`)).body, rohan.id)).toBe(0);
     await meera.client.delete(`${base}/settlements/${st.body.settlement.id}`).expect(403);
+    // Asha is both the recipient and the group owner; deleting would undo her own confirmation.
+    const locked = await asha.client.delete(`${base}/settlements/${st.body.settlement.id}`).expect(403);
+    expect(locked.body.error.code).toBe('CONFIRMED_REPAYMENT_LOCKED');
+    expect((await asha.client.get(`${base}/settlements`)).body.settlements[0].canDelete).toBe(false);
+
+    const own = await asha.client.post(`${base}/settlements`, { fromUserId: kabir.id, toUserId: asha.id, amountPaise: 1000, settledOn: '2026-09-15' });
+    await asha.client.delete(`${base}/settlements/${own.body.settlement.id}`).expect(403);
+    await kabir.client.delete(`${base}/settlements/${own.body.settlement.id}`).expect(204);
+
     await rohan.client.delete(`${base}/settlements/${st.body.settlement.id}`).expect(204);
     expect(balanceOf((await asha.client.get(`${base}/balances`)).body, rohan.id)).toBe(-1000);
   });

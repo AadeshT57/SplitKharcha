@@ -7,8 +7,9 @@ test('dashboard shows balances and the multi-currency groups', async ({ page }) 
   await loginAsCustomer(page, 'meera');
   await expect(page.getByRole('heading', { name: 'Hi, Meera' })).toBeVisible();
   await expect(page.getByText('Net balance')).toBeVisible();
-  await expect(page.getByRole('link', { name: /Goa Trip/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /NYC Conference/ })).toBeVisible();
+  // Group names also appear in the recent-expense links, so check the first match.
+  await expect(page.getByRole('link', { name: /Goa Trip/ }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /NYC Conference/ }).first()).toBeVisible();
 });
 
 test('add an equal expense, then see it in the list and the activity feed', async ({ page }) => {

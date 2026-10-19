@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { FullPageSpinner } from '../components/ui';
+import { PublicLayout } from '../layouts/PublicLayout';
 import { safeNextPath } from '../lib/format';
 import type { AppRole, CurrentUser } from '../lib/types';
+import { NotFoundPage } from '../pages/public/TokenPages';
 import { homeFor, useAuth } from './AuthContext';
 
 // Route guards shape the experience only. Every API endpoint enforces its own authorization.
@@ -16,7 +18,14 @@ export function RequireRole({ role, children }: { role: AppRole; children: React
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?next=${next}`} replace />;
   }
-  if (state.user.role !== role) return <Navigate to={homeFor(state.user)} replace />;
+  // The other portal's pages look exactly like unknown URLs, so guessing a path reveals nothing.
+  if (state.user.role !== role) {
+    return (
+      <PublicLayout>
+        <NotFoundPage />
+      </PublicLayout>
+    );
+  }
   return <>{children}</>;
 }
 

@@ -16,7 +16,7 @@ export async function resetDatabase() {
   await prisma.$executeRawUnsafe(`
     TRUNCATE TABLE audit_logs, security_alerts, payment_reminders, expense_comments, expense_attachments,
       recurring_expenses, invitations, settlements, expense_splits, expenses, group_members, groups,
-      email_verification_tokens, password_reset_tokens, sessions, platform_settings, users CASCADE`);
+      email_verification_tokens, password_reset_tokens, mfa_recovery_codes, sessions, platform_settings, users CASCADE`);
   devOutbox.length = 0;
 }
 

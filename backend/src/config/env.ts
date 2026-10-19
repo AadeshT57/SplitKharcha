@@ -1,10 +1,7 @@
-import dotenv from 'dotenv';
 import { z } from 'zod';
+import { loadEnv } from './loadEnv.js';
 
-if (process.env['NODE_ENV'] === 'test') {
-  dotenv.config({ path: '.env.test', override: true, quiet: true });
-}
-dotenv.config({ quiet: true });
+export const loadedEnvFiles = loadEnv();
 
 const booleanString = z
   .enum(['true', 'false'])
@@ -48,9 +45,13 @@ const envSchema = z
       }, 'must be a valid IANA time zone'),
     // In-process scheduler for recurring expenses, weekly summaries and security alerts.
     JOBS_ENABLED: booleanString,
+    // Bearer token for POST /api/internal/jobs/run (external cron). Unset = endpoint disabled.
+    JOBS_TRIGGER_TOKEN: z.string().min(32, 'must be at least 32 characters').optional(),
     // Sign in with Google is enabled only when both are set.
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
+    // Daily reference rates used to pre-fill exchange rates; any provider with the same JSON shape works.
+    FX_RATES_URL: z.url().default('https://open.er-api.com/v6/latest/USD'),
   })
   .superRefine((cfg, ctx) => {
     if (cfg.NODE_ENV !== 'production') return;

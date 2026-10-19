@@ -1,17 +1,20 @@
 import { useState } from 'react';
-import { Alert, Button, Card, ErrorState, Money, SectionTitle, Spinner } from '../../../components/ui';
+import { Alert, Badge, Button, Card, ErrorState, Money, SectionTitle, Spinner } from '../../../components/ui';
 import { api, errorMessage } from '../../../lib/api';
 import { amountToInput, formatMoney } from '../../../lib/format';
-import type { Balance, GroupDetail, SuggestedTransfer } from '../../../lib/types';
+import type { BalancesResponse, GroupDetail, SuggestedTransfer } from '../../../lib/types';
 import { useApi } from '../../../lib/useApi';
 import type { SettlementPrefill } from './SettlementForm';
+
+/** What is still left to pay once repayments awaiting confirmation arrive. */
+const remainingOf = (t: SuggestedTransfer) => Math.max(0, t.amountPaise - t.pendingPaise);
 
 /** NPCI UPI deep link. Opens the payer's UPI app with the amount filled in; nothing is charged by SpendCircle. */
 function upiLink(t: SuggestedTransfer, groupName: string): string {
   const params = new URLSearchParams({
     pa: t.toUpiId ?? '',
     pn: t.toName,
-    am: amountToInput(t.amountPaise, 'INR'),
+    am: amountToInput(remainingOf(t), 'INR'),
     cu: 'INR',
     tn: `SpendCircle: ${groupName}`.slice(0, 50),
   });
@@ -23,15 +26,15 @@ export function BalancesTab({
   currentUserId,
   refreshKey,
   onSettle,
+  onReviewRepayments,
 }: {
   group: GroupDetail;
   currentUserId: string;
   refreshKey: number;
   onSettle: ((prefill: SettlementPrefill) => void) | undefined;
+  onReviewRepayments: () => void;
 }) {
-  const { data, error, loading, reload } = useApi<{ balances: Balance[]; suggestedTransfers: SuggestedTransfer[] }>(
-    `/groups/${group.id}/balances?r=${refreshKey}`,
-  );
+  const { data, error, loading, reload } = useApi<BalancesResponse>(`/groups/${group.id}/balances?r=${refreshKey}`);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null);
   const [reminding, setReminding] = useState<string | null>(null);
 
@@ -42,6 +45,12 @@ export function BalancesTab({
   const isOwner = group.myRole === 'OWNER';
   const archived = group.archivedAt !== null;
   const maxAbs = Math.max(1, ...data.balances.map((b) => Math.abs(b.netPaise)));
+  const money = (paise: number) => formatMoney(paise, { currency: group.currency });
+  const you = (id: string, name: string, capital = false) => (id === currentUserId ? (capital ? 'You' : 'you') : name);
+  // Pending repayments that don't line up with a suggested transfer still need to be visible.
+  const otherPending = data.pendingRepayments.filter(
+    (p) => !data.suggestedTransfers.some((t) => t.fromUserId === p.fromUserId && t.toUserId === p.toUserId),
+  );
 
   async function remind(t: SuggestedTransfer) {
     setReminding(t.fromUserId);
@@ -84,6 +93,16 @@ export function BalancesTab({
                 </span>
                 <Money paise={b.netPaise} signed />
               </div>
+              {(b.pendingOutPaise > 0 || b.pendingInPaise > 0) && (
+                <p className="text-xs muted">
+                  {[
+                    b.pendingOutPaise > 0 && `${money(b.pendingOutPaise)} paid, awaiting confirmation`,
+                    b.pendingInPaise > 0 && `${money(b.pendingInPaise)} received, still to confirm`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
               <div className="balance-bar" aria-hidden="true">
                 <div className="balance-bar__half balance-bar__half--negative">
                   {b.netPaise < 0 && <div className="balance-bar__negative" style={{ width: `${(Math.abs(b.netPaise) / maxAbs) * 100}%` }} />}
@@ -100,21 +119,45 @@ export function BalancesTab({
       <Card>
         <SectionTitle subtitle="The fewest repayments that clear every balance.">Simplest way to settle</SectionTitle>
         {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
-        {data.suggestedTransfers.length === 0 ? (
+        {data.suggestedTransfers.length === 0 && data.pendingRepayments.length === 0 && (
           <p className="callout callout--success">Everyone is settled up. 🎉</p>
-        ) : (
+        )}
+        {data.suggestedTransfers.length > 0 && (
           <ul>
             {data.suggestedTransfers.map((t) => {
-              const canRecord = onSettle && (isOwner || t.fromUserId === currentUserId || t.toUserId === currentUserId);
+              const remaining = remainingOf(t);
+              const covered = remaining === 0;
+              const canRecord =
+                onSettle && !covered && (isOwner || t.fromUserId === currentUserId || t.toUserId === currentUserId);
               return (
                 <li key={`${t.fromUserId}-${t.toUserId}`} className="transfer">
                   <span>
-                    <strong>{t.fromUserId === currentUserId ? 'You' : t.fromName}</strong> pay{t.fromUserId === currentUserId ? '' : 's'}{' '}
-                    <strong>{t.toUserId === currentUserId ? 'you' : t.toName}</strong>{' '}
-                    <span className="strong num">{formatMoney(t.amountPaise, { currency: group.currency })}</span>
+                    <span>
+                      <strong>{you(t.fromUserId, t.fromName, true)}</strong> pay{t.fromUserId === currentUserId ? '' : 's'}{' '}
+                      <strong>{you(t.toUserId, t.toName)}</strong>{' '}
+                      <span className="strong num">{money(remaining > 0 ? remaining : t.amountPaise)}</span>
+                      {covered && (
+                        <>
+                          {' '}
+                          <Badge tone="gold">Awaiting {t.toUserId === currentUserId ? 'you' : t.toName.split(' ')[0]}</Badge>
+                        </>
+                      )}
+                    </span>
+                    {t.pendingPaise > 0 && (
+                      <span className="text-xs muted block">
+                        {covered
+                          ? `Already paid. ${t.toUserId === currentUserId ? 'Confirm it once you have the money' : `Waiting for ${t.toName} to confirm`}.`
+                          : `${money(t.pendingPaise)} already paid and awaiting confirmation; ${money(t.amountPaise)} in total.`}
+                      </span>
+                    )}
                   </span>
                   <span className="row">
-                    {t.toUpiId && !archived && (
+                    {covered && t.toUserId === currentUserId && (
+                      <Button variant="secondary" onClick={onReviewRepayments}>
+                        Review
+                      </Button>
+                    )}
+                    {t.toUpiId && !archived && !covered && (
                       <>
                         <a className="btn btn--primary" href={upiLink(t, group.name)}>
                           Pay via UPI
@@ -130,7 +173,17 @@ export function BalancesTab({
                       </Button>
                     )}
                     {canRecord && (
-                      <Button variant="secondary" onClick={() => onSettle({ fromUserId: t.fromUserId, toUserId: t.toUserId, amountPaise: t.amountPaise })}>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          onSettle({
+                            fromUserId: t.fromUserId,
+                            toUserId: t.toUserId,
+                            amountPaise: remaining,
+                            ...(t.toUpiId ? { method: 'UPI' as const } : {}),
+                          })
+                        }
+                      >
                         Record
                       </Button>
                     )}
@@ -140,11 +193,31 @@ export function BalancesTab({
             })}
           </ul>
         )}
-        {data.suggestedTransfers.some((t) => t.toUpiId) && (
-          <p className="text-xs muted divider-top">
-            UPI opens your payment app; SpendCircle never sees or verifies the payment. After paying, press <strong>Record</strong> so balances update.
-          </p>
+        {otherPending.length > 0 && (
+          <div className="stack-sm divider-top">
+            <p className="text-sm strong">Awaiting confirmation</p>
+            <ul className="stack-sm">
+              {otherPending.map((p) => (
+                <li key={`${p.fromUserId}-${p.toUserId}`} className="row-between text-sm">
+                  <span>
+                    {you(p.fromUserId, p.fromName, true)} paid {you(p.toUserId, p.toName)}{' '}
+                    <span className="strong num">{money(p.amountPaise)}</span>
+                    {p.count > 1 && <span className="muted"> ({p.count} repayments)</span>}
+                  </span>
+                  {p.toUserId === currentUserId && (
+                    <Button variant="ghost" onClick={onReviewRepayments}>
+                      Review
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
+        <p className="text-xs muted divider-top">
+          SpendCircle never moves money. After paying by cash, UPI or bank transfer, press <strong>Record</strong>. Balances update once the
+          person you paid confirms they received it.
+        </p>
       </Card>
     </div>
   );

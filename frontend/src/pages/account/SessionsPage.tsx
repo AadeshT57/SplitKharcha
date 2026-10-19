@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TwoStepCard } from '../../components/TwoStepCard';
 import { Alert, Badge, Button, Card, ErrorState, PageHeader, Spinner } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { describeUserAgent, formatDateTime } from '../../lib/format';
@@ -44,7 +45,7 @@ export function SessionsPage() {
     <>
       <PageHeader
         title="Sessions & security"
-        description="Devices currently signed in to your account. Sign out anything you don’t recognise and change your password."
+        description="Turn on two-step verification and review the devices signed in to your account. Sign out anything you don’t recognise."
         actions={
           others > 0 ? (
             <Button variant="secondary" loading={busyId === 'others'} onClick={() => void revokeOthers()}>
@@ -54,6 +55,7 @@ export function SessionsPage() {
         }
       />
       <div className="stack">
+        <TwoStepCard />
         {message && <Alert tone={message.tone}>{message.text}</Alert>}
         {loading && !data && <Spinner label="Loading sessions…" />}
         {error && <ErrorState message={error.message} onRetry={reload} />}

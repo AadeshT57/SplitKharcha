@@ -5,8 +5,6 @@ import { AuditActions } from '../modules/audit/audit.service.js';
 import { emailService } from '../modules/email/email.service.js';
 
 const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
-
 type Hit = {
   rule: string;
   severity: AlertSeverity;
@@ -22,7 +20,6 @@ export const ALERT_RULES = {
   FAILED_LOGINS_BY_IP: { threshold: 20, windowMs: HOUR, severity: 'MEDIUM' },
   FAILED_LOGINS_BY_ACCOUNT: { threshold: 10, windowMs: HOUR, severity: 'MEDIUM' },
   ADMIN_MFA_FAILURES: { threshold: 3, windowMs: HOUR, severity: 'HIGH' },
-  FINANCIAL_ACCESS_VOLUME: { threshold: 3, windowMs: DAY, severity: 'HIGH' },
   PASSWORD_RESET_SPIKE: { threshold: 30, windowMs: HOUR, severity: 'MEDIUM' },
   MASS_SUSPENSIONS: { threshold: 5, windowMs: HOUR, severity: 'HIGH' },
 } as const satisfies Record<string, { threshold: number; windowMs: number; severity: AlertSeverity }>;
@@ -57,9 +54,8 @@ export async function detectAlerts(now: Date = new Date()): Promise<Hit[]> {
 
   const byAccount = await countBy('targetId', AuditActions.LOGIN_FAILED, 'FAILED_LOGINS_BY_ACCOUNT', now);
   const mfa = await countBy('targetId', AuditActions.LOGIN_MFA_FAILED, 'ADMIN_MFA_FAILURES', now);
-  const access = await countBy('actorId', AuditActions.ADMIN_FINANCIAL_ACCESS, 'FINANCIAL_ACCESS_VOLUME', now);
   const suspensions = await countBy('actorId', AuditActions.ADMIN_USER_SUSPENDED, 'MASS_SUSPENSIONS', now);
-  const users = await names([...byAccount, ...mfa, ...access, ...suspensions].map((r) => r.key));
+  const users = await names([...byAccount, ...mfa, ...suspensions].map((r) => r.key));
   const label = (id: string) => users.get(id)?.email ?? 'an unknown account';
 
   for (const r of byAccount) {
@@ -68,12 +64,6 @@ export async function detectAlerts(now: Date = new Date()): Promise<Hit[]> {
   for (const r of mfa) {
     hit('ADMIN_MFA_FAILURES', r.key, r.count, `${r.count} failed authenticator codes for administrator ${label(r.key)} in the last hour`, {
       userId: r.key,
-      count: r.count,
-    });
-  }
-  for (const r of access) {
-    hit('FINANCIAL_ACCESS_VOLUME', r.key, r.count, `Administrator ${label(r.key)} opened customer financial records ${r.count} times in 24 hours`, {
-      adminId: r.key,
       count: r.count,
     });
   }

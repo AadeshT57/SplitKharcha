@@ -1,10 +1,12 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Alert, Button, Field, Input, Select, TextField, Textarea } from '../../../components/ui';
-import { ApiError, api, newIdempotencyKey } from '../../../lib/api';
+import { ApiError, api, errorMessage, newIdempotencyKey } from '../../../lib/api';
 import {
   CURRENCY_CODES,
   amountToInput,
   convertMinor,
+  formatDate,
   formatMoney,
   formatPercent,
   parseAmount,
@@ -70,6 +72,25 @@ export function ExpenseForm({
   const [foreignCurrency, setForeignCurrency] = useState(expense?.foreign?.currency ?? (currency === 'USD' ? 'EUR' : 'USD'));
   const [foreignAmount, setForeignAmount] = useState(expense?.foreign ? amountToInput(expense.foreign.amountMinor, expense.foreign.currency) : '');
   const [rate, setRate] = useState(expense?.foreign?.rate ?? '');
+  const [rateStatus, setRateStatus] = useState<{ tone: 'live' | 'error' | 'loading'; text: string } | null>(null);
+  // Once someone types a rate (or edits a saved one), live rates only fill it on request.
+  const rateTyped = useRef(Boolean(expense?.foreign));
+  const rateRequest = useRef(0);
+
+  async function fetchLiveRate(from: string) {
+    const requestId = (rateRequest.current += 1);
+    setRateStatus({ tone: 'loading', text: 'Fetching today’s rate…' });
+    try {
+      const res = await api<{ rate: string; asOf: string; source: string }>(`/fx/rate?from=${from}&to=${currency}`);
+      if (requestId !== rateRequest.current) return;
+      setRate(res.rate);
+      rateTyped.current = false;
+      setRateStatus({ tone: 'live', text: `Live rate from ${res.source}, updated ${formatDate(res.asOf)}. You can change it.` });
+    } catch (err) {
+      if (requestId !== rateRequest.current) return;
+      setRateStatus({ tone: 'error', text: errorMessage(err) });
+    }
+  }
 
   const [participants, setParticipants] = useState<Set<string>>(
     () => new Set(expense?.splitType === 'EQUAL' ? expense.splits.map((s) => s.userId) : memberIds),
@@ -246,7 +267,14 @@ export function ExpenseForm({
     if (on) {
       setRepeat(false);
       if (!PROPORTIONAL.has(splitType)) setSplitType('EQUAL');
+      if (!rateTyped.current) void fetchLiveRate(foreignCurrency);
     }
+  }
+
+  function chooseForeignCurrency(code: string) {
+    setForeignCurrency(code);
+    if (!rateTyped.current) void fetchLiveRate(code);
+    else setRateStatus(null);
   }
 
   const togglePerson = (set: Set<string>, id: string, on: boolean) => {
@@ -293,7 +321,7 @@ export function ExpenseForm({
         <div className="grid-3">
           <Field label="Currency">
             {({ id }) => (
-              <Select id={id} value={foreignCurrency} onChange={(e) => setForeignCurrency(e.target.value)}>
+              <Select id={id} value={foreignCurrency} onChange={(e) => chooseForeignCurrency(e.target.value)}>
                 {CURRENCY_CODES.filter((c) => c !== currency).map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -303,7 +331,31 @@ export function ExpenseForm({
             )}
           </Field>
           <TextField label="Amount paid" inputMode="decimal" value={foreignAmount} onChange={(e) => setForeignAmount(e.target.value)} error={errors['foreignAmount'] || undefined} />
-          <TextField label={`Rate (${currency} per ${foreignCurrency})`} inputMode="decimal" placeholder="83.25" value={rate} onChange={(e) => setRate(e.target.value)} error={errors['rate'] || undefined} />
+          <TextField
+            label={`Rate (${currency} per ${foreignCurrency})`}
+            inputMode="decimal"
+            placeholder="83.25"
+            value={rate}
+            onChange={(e) => {
+              rateTyped.current = true;
+              setRate(e.target.value);
+              setRateStatus(null);
+            }}
+            error={errors['rate'] || undefined}
+          />
+        </div>
+      )}
+      {isForeign && splitType !== 'ITEMIZED' && (
+        <div className="rate-live">
+          <Button variant="ghost" onClick={() => void fetchLiveRate(foreignCurrency)} loading={rateStatus?.tone === 'loading'}>
+            {rateStatus?.tone !== 'loading' && <RefreshCw size={16} aria-hidden="true" />}
+            Use today’s rate
+          </Button>
+          {rateStatus && rateStatus.tone !== 'loading' && (
+            <p role="status" className={rateStatus.tone === 'error' ? 'rate-live__note rate-live__note--error' : 'rate-live__note'}>
+              {rateStatus.text}
+            </p>
+          )}
         </div>
       )}
 

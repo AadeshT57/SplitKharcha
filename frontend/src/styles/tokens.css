@@ -43,7 +43,15 @@
   --chart-grid: #d9d0c2;
   --accent-text: #163a33;
   --primary-hover: #2f6b5a;
+  /* Text on gold backgrounds; stays dark in both themes. */
+  --on-gold: #163a33;
+  --danger: #c45c3e;
   --admin-nav: #14221f;
+  --admin-nav-line: rgb(244 239 230 / 0.12);
+  --admin-nav-text: #f4efe6;
+  --admin-nav-muted: rgb(244 239 230 / 0.7);
+  --admin-nav-hover: rgb(244 239 230 / 0.08);
+  --admin-nav-active: rgb(231 195 122 / 0.16);
   color-scheme: light;
 
   --radius-sm: 0.375rem;
@@ -108,7 +116,7 @@
   --shell-tint: #121a18;
   --row-hover: rgb(255 255 255 / 0.04);
   --placeholder: rgb(230 237 233 / 0.4);
-  --danger-hover: #d9785b;
+  --danger-hover: #9c3d23;
   --backdrop: rgb(0 0 0 / 0.6);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-lg: 0 20px 40px rgb(0 0 0 / 0.5);
@@ -119,6 +127,12 @@
   --chart-grid: #2d3b37;
   --accent-text: #8fd3bc;
   --primary-hover: #2c6e5c;
-  --admin-nav: #0a100e;
+  --danger: #b4492c;
+  --admin-nav: #0b1210;
+  --admin-nav-line: #24302c;
+  --admin-nav-text: #e6ede9;
+  --admin-nav-muted: rgb(230 237 233 / 0.68);
+  --admin-nav-hover: rgb(230 237 233 / 0.07);
+  --admin-nav-active: rgb(231 195 122 / 0.14);
   color-scheme: dark;
 }

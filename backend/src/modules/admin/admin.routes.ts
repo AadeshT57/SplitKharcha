@@ -6,10 +6,8 @@ import { authOf, requirePermission } from '../../common/middleware/auth.js';
 import { limiters } from '../../common/middleware/rateLimit.js';
 import { idParam, isoDateSchema, paginationSchema, param, parseBody, parseQuery } from '../../common/validation.js';
 import { prisma } from '../../lib/prisma.js';
-import { AuditActions, audit } from '../audit/audit.service.js';
+import { ADMIN_VISIBLE_ACTIONS, AuditActions, audit } from '../audit/audit.service.js';
 import { revokeUserSessions } from '../auth/session.service.js';
-import { simplifyDebts } from '../finance/balances.js';
-import { netBalancesForGroup } from '../finance/balances.repository.js';
 import { getSettings, settingsSchema, updateSettings } from '../settings/settings.service.js';
 import { runSecurityAlerts } from '../../jobs/securityAlerts.js';
 
@@ -89,7 +87,7 @@ adminRouter.get('/users', requirePermission('admin.users.read'), async (req, res
   const [users, total] = await Promise.all([
     prisma.user.findMany({
       where,
-      select: { ...adminUserSelect, _count: { select: { groupMemberships: true } } },
+      select: adminUserSelect,
       orderBy: { createdAt: 'desc' },
       skip: (q.page - 1) * q.pageSize,
       take: q.pageSize,
@@ -97,7 +95,7 @@ adminRouter.get('/users', requirePermission('admin.users.read'), async (req, res
     prisma.user.count({ where }),
   ]);
   res.json({
-    users: users.map(({ _count, ...u }) => ({ ...u, groupCount: _count.groupMemberships })),
+    users,
     pagination: { page: q.page, pageSize: q.pageSize, total, totalPages: Math.max(1, Math.ceil(total / q.pageSize)) },
   });
 });
@@ -107,23 +105,15 @@ adminRouter.get('/users/:userId', requirePermission('admin.users.read'), async (
   const userId = param(req, 'userId');
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: {
-      ...adminUserSelect,
-      updatedAt: true,
-      _count: { select: { groupMemberships: true, expensesCreated: true, settlementsCreated: true } },
-      groupMemberships: {
-        select: { role: true, joinedAt: true, group: { select: { id: true, name: true, archivedAt: true, _count: { select: { members: true } } } } },
-        orderBy: { joinedAt: 'desc' },
-        take: 50,
-      },
-    },
+    // Account and security data only: no groups, expenses, repayments or balances, under any permission.
+    select: { ...adminUserSelect, updatedAt: true },
   });
   if (!user) throw notFound('User not found');
 
   const [activeSessions, securityEvents] = await Promise.all([
     prisma.session.count({ where: { userId, revokedAt: null, expiresAt: { gt: new Date() } } }),
     prisma.auditLog.findMany({
-      where: { OR: [{ targetId: userId }, { actorId: userId }] },
+      where: { action: { in: [...ADMIN_VISIBLE_ACTIONS] }, OR: [{ targetId: userId }, { actorId: userId }] },
       select: { id: true, action: true, createdAt: true, ipAddress: true, metadata: true, actor: { select: { id: true, name: true } } },
       orderBy: { createdAt: 'desc' },
       take: 25,
@@ -132,24 +122,7 @@ adminRouter.get('/users/:userId', requirePermission('admin.users.read'), async (
 
   await audit({ action: AuditActions.ADMIN_VIEWED_USER, actorId: auth.user.id, targetId: userId, req });
 
-  const { _count, groupMemberships, ...profile } = user;
-  res.json({
-    user: {
-      ...profile,
-      counts: { groups: _count.groupMemberships, expensesCreated: _count.expensesCreated, settlementsRecorded: _count.settlementsCreated },
-      activeSessions,
-      // Group metadata only; expenses and balances require the exceptional-access workflow.
-      groups: groupMemberships.map((m) => ({
-        id: m.group.id,
-        name: m.group.name,
-        archived: m.group.archivedAt !== null,
-        memberCount: m.group._count.members,
-        role: m.role,
-        joinedAt: m.joinedAt,
-      })),
-    },
-    securityEvents,
-  });
+  res.json({ user: { ...user, activeSessions }, securityEvents });
 });
 
 const statusSchema = z.object({
@@ -199,8 +172,10 @@ const auditQuery = paginationSchema.extend({
 
 adminRouter.get('/audit-logs', requirePermission('admin.audit.read'), async (req, res) => {
   const q = parseQuery(auditQuery, req);
+  const visible = ADMIN_VISIBLE_ACTIONS as readonly string[];
   const where: Prisma.AuditLogWhereInput = {
-    ...(q.action ? { action: q.action } : {}),
+    // Activity inside customers' groups is never shown to administrators, even filtered by name.
+    action: q.action ? (visible.includes(q.action) ? q.action : { in: [] }) : { in: [...visible] },
     ...(q.actorId ? { actorId: q.actorId } : {}),
     ...(q.targetId ? { targetId: q.targetId } : {}),
     ...(q.from || q.to
@@ -234,7 +209,7 @@ adminRouter.get('/audit-logs', requirePermission('admin.audit.read'), async (req
   ]);
   res.json({
     logs,
-    actions: Object.values(AuditActions),
+    actions: ADMIN_VISIBLE_ACTIONS,
     pagination: { page: q.page, pageSize: q.pageSize, total, totalPages: Math.max(1, Math.ceil(total / q.pageSize)) },
   });
 });
@@ -256,7 +231,7 @@ adminRouter.get('/reports', requirePermission('admin.reports.view'), async (_req
     monthly('settlements'),
     prisma.auditLog.groupBy({
       by: ['action'],
-      where: { createdAt: { gte: new Date(Date.now() - 7 * DAY) } },
+      where: { action: { in: [...ADMIN_VISIBLE_ACTIONS] }, createdAt: { gte: new Date(Date.now() - 7 * DAY) } },
       _count: true,
       orderBy: { _count: { action: 'desc' } },
       take: 10,
@@ -382,61 +357,3 @@ adminRouter.get('/health', requirePermission('admin.dashboard.view'), async (_re
     nodeVersion: process.version,
   });
 });
-
-// ── Exceptional, audited access to a group's financial records ────────────────
-
-const accessSchema = z.object({
-  reason: z.string().trim().min(20, 'Describe the justification in at least 20 characters').max(1000),
-  ticketReference: z.string().trim().max(100).optional(),
-});
-
-adminRouter.post(
-  '/groups/:groupId/financial-access',
-  requirePermission('admin.financial.exceptionalAccess'),
-  limiters.sensitive,
-  async (req, res) => {
-    const auth = authOf(req);
-    const groupId = param(req, 'groupId');
-    const { reason, ticketReference } = parseBody(accessSchema, req);
-
-    const group = await prisma.group.findUnique({
-      where: { id: groupId },
-      select: { id: true, name: true, archivedAt: true, createdAt: true, members: { select: { role: true, user: { select: { id: true, name: true } } } } },
-    });
-    if (!group) throw notFound('Group not found');
-
-    // The audit record is written before any data is returned.
-    await audit({
-      action: AuditActions.ADMIN_FINANCIAL_ACCESS,
-      actorId: auth.user.id,
-      entityType: 'group',
-      entityId: groupId,
-      metadata: { reason, ...(ticketReference ? { ticketReference } : {}) },
-      req,
-    });
-
-    const [balances, expenses, settlements] = await Promise.all([
-      netBalancesForGroup(groupId),
-      prisma.expense.findMany({
-        where: { groupId },
-        select: { id: true, description: true, amountPaise: true, expenseDate: true, splitType: true, paidBy: { select: { id: true, name: true } } },
-        orderBy: { expenseDate: 'desc' },
-        take: 100,
-      }),
-      prisma.settlement.findMany({
-        where: { groupId },
-        select: { id: true, amountPaise: true, settledOn: true, fromUser: { select: { id: true, name: true } }, toUser: { select: { id: true, name: true } } },
-        orderBy: { settledOn: 'desc' },
-        take: 100,
-      }),
-    ]);
-
-    res.json({
-      group: { id: group.id, name: group.name, archived: group.archivedAt !== null, createdAt: group.createdAt },
-      members: group.members.map((m) => ({ ...m.user, role: m.role, netPaise: balances.get(m.user.id) ?? 0 })),
-      suggestedTransfers: simplifyDebts(balances),
-      expenses: expenses.map((e) => ({ ...e, expenseDate: e.expenseDate.toISOString().slice(0, 10) })),
-      settlements: settlements.map((s) => ({ ...s, settledOn: s.settledOn.toISOString().slice(0, 10) })),
-    });
-  },
-);

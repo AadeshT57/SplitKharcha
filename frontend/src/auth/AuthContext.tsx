@@ -5,7 +5,7 @@ import type { CurrentUser } from '../lib/types';
 
 type AuthState = { status: 'loading' } | { status: 'anonymous' } | { status: 'authenticated'; user: CurrentUser };
 
-type LoginInput = { email: string; password: string; totpCode?: string; rememberMe?: boolean };
+type LoginInput = { email: string; password: string; totpCode?: string; recoveryCode?: string; rememberMe?: boolean };
 
 type AuthContextValue = {
   state: AuthState;

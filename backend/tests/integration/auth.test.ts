@@ -58,14 +58,22 @@ describe('registration', () => {
     expect(user.passwordHash).not.toContain(PASSWORD);
   });
 
-  it('gives an identical response for an existing email (no account enumeration)', async () => {
+  it('rejects an email that is already registered, in any letter case, without changing the account', async () => {
     const client = await new Client().init();
     const email = uniqueEmail();
     const first = await client.post('/api/v1/auth/register', { name: 'A', email, password: PASSWORD });
-    const second = await client.post('/api/v1/auth/register', { name: 'B', email, password: PASSWORD });
-    expect(second.status).toBe(first.status);
-    expect(second.body).toEqual(first.body);
+    expect(first.status).toBe(202);
+    const before = await prisma.user.findUniqueOrThrow({ where: { email }, select: { name: true, passwordHash: true } });
+    await new Promise((r) => setTimeout(r, 50));
+    const emailsBefore = devOutbox.filter((m) => m.to === email).length;
+
+    const second = await client.post('/api/v1/auth/register', { name: 'B', email: email.toUpperCase(), password: `${PASSWORD}x` });
+    expect(second.status).toBe(409);
+    expect(second.body.error.code).toBe('EMAIL_TAKEN');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(devOutbox.filter((m) => m.to === email).length).toBe(emailsBefore);
     expect(await prisma.user.count({ where: { email } })).toBe(1);
+    expect(await prisma.user.findUniqueOrThrow({ where: { email }, select: { name: true, passwordHash: true } })).toEqual(before);
   });
 
   it('normalises email case', async () => {

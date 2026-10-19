@@ -1,4 +1,18 @@
+import { useSyncExternalStore } from 'react';
+
 export type ThemeChoice = 'light' | 'dark' | 'system';
+
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Current theme choice, shared by every picker on the page. */
+export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore(subscribe, getThemeChoice);
+}
 
 const STORAGE_KEY = 'sc-theme';
 const media = () => window.matchMedia('(prefers-color-scheme: dark)');
@@ -26,6 +40,7 @@ export function setThemeChoice(choice: ThemeChoice): void {
     // Storage unavailable: the choice still applies for this page view.
   }
   apply(choice);
+  listeners.forEach((l) => l());
 }
 
 /** Applies the saved theme and follows OS changes while "system" is selected. */

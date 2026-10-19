@@ -10,6 +10,7 @@ export function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [emailTaken, setEmailTaken] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -27,6 +28,7 @@ export function RegisterPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setEmailTaken(false);
     const errs = validate();
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) return;
@@ -39,7 +41,10 @@ export function RegisterPage() {
       });
       setDone(res.message);
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError && err.code === 'EMAIL_TAKEN') {
+        setFieldErrors({ email: 'This email is already registered' });
+        setEmailTaken(true);
+      } else if (err instanceof ApiError) {
         setFieldErrors(err.fieldErrors());
         setError(err.code === 'VALIDATION_ERROR' ? 'Please fix the highlighted fields.' : err.message);
       } else {
@@ -52,11 +57,11 @@ export function RegisterPage() {
 
   if (done) {
     return (
-      <AuthCard title="Check your inbox">
+      <AuthCard title="Check your inbox" subtitle={`We’ve sent a verification link to ${form.email}.`}>
         <div className="stack">
           <Alert tone="success">{done}</Alert>
           <p className="text-sm muted">The verification link expires in 24 hours. You can log in now and verify later.</p>
-          <Link to="/login" className="link">
+          <Link to="/login" className="btn btn--primary btn--block">
             Go to login
           </Link>
         </div>
@@ -68,6 +73,19 @@ export function RegisterPage() {
     <AuthCard title="Create your account" subtitle="Start splitting expenses with your group in minutes.">
       <form onSubmit={onSubmit} className="stack" noValidate>
         {error && <Alert>{error}</Alert>}
+        {emailTaken && (
+          <Alert>
+            An account with this email already exists.{' '}
+            <Link to="/login" className="link--inherit strong">
+              Log in
+            </Link>{' '}
+            or{' '}
+            <Link to="/forgot-password" className="link--inherit strong">
+              reset your password
+            </Link>
+            .
+          </Alert>
+        )}
         <TextField label="Full name" autoComplete="name" value={form.name} onChange={set('name')} error={fieldErrors['name']} />
         <TextField label="Email" type="email" autoComplete="email" value={form.email} onChange={set('email')} error={fieldErrors['email']} />
         <TextField

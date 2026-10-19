@@ -122,7 +122,8 @@ describe('admin portal APIs', () => {
     await createCustomer('Alice');
     const res = await admin.client.get('/api/v1/admin/audit-logs?action=USER_REGISTERED').expect(200);
     expect(res.body.logs).toHaveLength(1);
-    expect(res.body.actions).toContain('ADMIN_FINANCIAL_ACCESS');
+    expect(res.body.actions).toContain('LOGIN_FAILED');
+    expect(res.body.actions).not.toContain('EXPENSE_CREATED');
   });
 
   it('reports return 12 months of aggregate counts', async () => {
@@ -143,27 +144,118 @@ describe('admin portal APIs', () => {
     expect(await prisma.auditLog.count({ where: { action: 'ADMIN_SETTINGS_UPDATED' } })).toBe(1);
   });
 
-  it('exceptional financial access requires a justification and is audited before data is returned', async () => {
+  it('customers’ groups, expenses and repayments are never visible to admins, by any route', async () => {
     const admin = await createAdmin();
     const alice = await createCustomer('Alice');
-    const groupId = await createGroup(alice);
-    await alice.client.post(`/api/v1/groups/${groupId}/expenses`, equalExpense(alice.id, [alice.id], 5000)).expect(201);
+    const bob = await createCustomer('Bob');
+    const groupId = await createGroup(alice, 'Secret Goa Trip', [bob]);
+    const expense = await alice.client
+      .post(`/api/v1/groups/${groupId}/expenses`, { ...equalExpense(alice.id, [alice.id, bob.id], 98765), description: 'Private dinner' })
+      .expect(201);
+    await alice.client
+      .post(`/api/v1/groups/${groupId}/settlements`, { fromUserId: bob.id, toUserId: alice.id, amountPaise: 1111, settledOn: '2026-09-15', method: 'CASH' })
+      .expect(201);
+    const g = `/api/v1/groups/${groupId}`;
 
-    await admin.client.post(`/api/v1/admin/groups/${groupId}/financial-access`, { reason: 'curious' }).expect(400);
-    const res = await admin.client
-      .post(`/api/v1/admin/groups/${groupId}/financial-access`, { reason: 'Customer support ticket: disputed balance', ticketReference: 'SUP-1042' })
-      .expect(200);
-    expect(res.body.expenses).toHaveLength(1);
+    // The old exceptional-access route no longer exists.
+    await admin.client.post(`/api/v1/admin/groups/${groupId}/financial-access`, { reason: 'Customer support ticket: disputed balance' }).expect(404);
+    for (const path of [g, `${g}/balances`, `${g}/expenses`, `${g}/expenses/${expense.body.expense.id}`, `${g}/settlements`, `${g}/members`, `${g}/activity`, '/api/v1/groups', '/api/v1/dashboard']) {
+      expect((await admin.client.get(path)).status, path).toBe(403);
+    }
 
-    const log = await prisma.auditLog.findFirstOrThrow({ where: { action: 'ADMIN_FINANCIAL_ACCESS' } });
-    expect(log).toMatchObject({ actorId: admin.id, entityId: groupId });
-    expect(log.metadata).toMatchObject({ ticketReference: 'SUP-1042' });
+    const leaks = ['Secret Goa Trip', 'Private dinner', '98765', '1111', groupId];
+    const paths = [
+      `/api/v1/admin/users/${alice.id}`,
+      '/api/v1/admin/users',
+      '/api/v1/admin/audit-logs?pageSize=100',
+      '/api/v1/admin/audit-logs?action=EXPENSE_CREATED',
+      '/api/v1/admin/audit-logs?action=SETTLEMENT_RECORDED',
+      '/api/v1/admin/dashboard',
+      '/api/v1/admin/reports',
+    ];
+    const responses = await Promise.all(paths.map((p) => admin.client.get(p)));
+    responses.forEach((res, i) => {
+      expect(res.status, paths[i]).toBe(200);
+      const json = JSON.stringify(res.body);
+      for (const secret of leaks) expect(json, paths[i]).not.toContain(secret);
+    });
+    expect(responses[3]!.body.logs).toHaveLength(0);
+    expect(responses[0]!.body.user).not.toHaveProperty('groups');
   });
 
   it('operational health is available to admins', async () => {
     const admin = await createAdmin();
     const res = await admin.client.get('/api/v1/admin/health').expect(200);
     expect(res.body.database).toBe('up');
+  });
+});
+
+describe('every route enforces the caller’s role on the server', () => {
+  const ID = 'c000000000000000000000000';
+  const adminRoutes: Array<[string, string]> = [
+    ['GET', '/api/v1/admin/dashboard'],
+    ['GET', '/api/v1/admin/users'],
+    ['GET', `/api/v1/admin/users/${ID}`],
+    ['PATCH', `/api/v1/admin/users/${ID}/status`],
+    ['GET', '/api/v1/admin/audit-logs'],
+    ['GET', '/api/v1/admin/reports'],
+    ['GET', '/api/v1/admin/settings'],
+    ['PATCH', '/api/v1/admin/settings'],
+    ['GET', '/api/v1/admin/alerts'],
+    ['POST', `/api/v1/admin/alerts/${ID}/acknowledge`],
+    ['POST', '/api/v1/admin/alerts/scan'],
+    ['GET', '/api/v1/admin/health'],
+  ];
+  const customerRoutes: Array<[string, string]> = [
+    ['GET', '/api/v1/dashboard'],
+    ['GET', '/api/v1/groups'],
+    ['POST', '/api/v1/groups'],
+    ['GET', `/api/v1/groups/${ID}`],
+    ['GET', `/api/v1/groups/${ID}/balances`],
+    ['GET', `/api/v1/groups/${ID}/expenses`],
+    ['POST', `/api/v1/groups/${ID}/expenses`],
+    ['GET', `/api/v1/groups/${ID}/settlements`],
+    ['POST', `/api/v1/groups/${ID}/settlements`],
+    ['GET', `/api/v1/groups/${ID}/members`],
+    ['GET', `/api/v1/groups/${ID}/export?kind=expenses`],
+    ['POST', '/api/v1/invitations/preview'],
+    ['POST', '/api/v1/invitations/accept'],
+    ['GET', '/api/v1/fx/rate?from=USD&to=INR'],
+  ];
+  const call = (client: Client, method: string, path: string) => {
+    switch (method) {
+      case 'POST':
+        return client.post(path, {});
+      case 'PATCH':
+        return client.patch(path, {});
+      default:
+        return client.get(path);
+    }
+  };
+
+  it('customers get 403 on every admin route', async () => {
+    const alice = await createCustomer('Alice');
+    for (const [method, path] of adminRoutes) expect((await call(alice.client, method, path)).status, `${method} ${path}`).toBe(403);
+  });
+
+  it('admins get 403 on every customer route', async () => {
+    const admin = await createAdmin();
+    for (const [method, path] of customerRoutes) expect((await call(admin.client, method, path)).status, `${method} ${path}`).toBe(403);
+  });
+
+  it('anonymous callers get 401 everywhere', async () => {
+    const anon = await new Client().init();
+    for (const [method, path] of [...adminRoutes, ...customerRoutes]) {
+      expect((await call(anon, method, path)).status, `${method} ${path}`).toBe(401);
+    }
+  });
+
+  it('a role claimed in the request is ignored', async () => {
+    const alice = await createCustomer('Alice');
+    const res = await alice.client.get('/api/v1/admin/users').set('X-Role', 'ADMIN').query({ role: 'ADMIN' });
+    expect(res.status).toBe(403);
+    await alice.client.patch('/api/v1/account/profile', { role: 'ADMIN', name: 'Alice' });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: alice.id } })).role).toBe('CUSTOMER');
   });
 });
 

@@ -2,20 +2,20 @@ import type { Request, Response } from 'express';
 import { Router } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
-import { AppError, badRequest, forbidden, unauthorized } from '../../common/errors.js';
+import { badRequest, conflict, forbidden, unauthorized } from '../../common/errors.js';
 import { authOf, requireAuth } from '../../common/middleware/auth.js';
 import { issueCsrfToken } from '../../common/middleware/csrf.js';
 import { limiters } from '../../common/middleware/rateLimit.js';
 import { APP_PERMISSIONS } from '../../common/permissions.js';
 import { emailSchema, nameSchema, parseBody, passwordSchema } from '../../common/validation.js';
-import { decryptSecret, generateToken, hashToken } from '../../lib/crypto.js';
+import { generateToken, hashToken } from '../../lib/crypto.js';
 import { logger } from '../../lib/logger.js';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../../lib/password.js';
 import { prisma } from '../../lib/prisma.js';
-import { verifyTotp } from '../../lib/totp.js';
 import { AuditActions, audit } from '../audit/audit.service.js';
 import { emailService } from '../email/email.service.js';
 import { getSettings } from '../settings/settings.service.js';
+import { verifySecondFactor } from './mfa.service.js';
 import {
   type AuthContext,
   SESSION_COOKIE,
@@ -31,7 +31,7 @@ export const authRouter = Router();
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 20 * 60 * 1000;
 const GENERIC_RESET_MESSAGE = "If an account exists for this email, you'll receive reset instructions shortly.";
-const GENERIC_REGISTER_MESSAGE = 'Check your inbox to verify your email address, then log in.';
+const REGISTER_MESSAGE = 'We’ve sent a verification link to your email address. Verify it, then log in.';
 
 function presentUser(user: AuthContext['user']) {
   return {
@@ -68,31 +68,29 @@ authRouter.post('/register', limiters.register, async (req, res) => {
     throw forbidden('New registrations are temporarily closed', 'REGISTRATION_CLOSED');
   }
 
-  // Hash before the existence check so both branches take similar time.
-  const passwordHash = await hashPassword(password);
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-
   if (existing) {
-    fireAndForget(emailService.sendRegistrationAttempt(email));
-  } else {
-    const token = generateToken();
-    // Role is fixed server-side: public registration can only ever create customers.
-    const user = await prisma.$transaction(async (tx) => {
-      const created = await tx.user.create({
-        data: { name, email, passwordHash, role: 'CUSTOMER', status: 'PENDING_VERIFICATION' },
-        select: { id: true },
-      });
-      await tx.emailVerificationToken.create({
-        data: { userId: created.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + VERIFY_TTL_MS) },
-      });
-      await audit({ action: AuditActions.USER_REGISTERED, actorId: created.id, targetId: created.id, req }, tx);
-      return created;
-    });
-    logger.info({ userId: user.id }, 'User registered');
-    fireAndForget(emailService.sendVerification(email, name, token));
+    throw conflict('EMAIL_TAKEN', 'An account with this email already exists. Log in or reset your password instead.');
   }
 
-  res.status(202).json({ message: GENERIC_REGISTER_MESSAGE });
+  const passwordHash = await hashPassword(password);
+  const token = generateToken();
+  // Role is fixed server-side: public registration can only ever create customers.
+  const user = await prisma.$transaction(async (tx) => {
+    const created = await tx.user.create({
+      data: { name, email, passwordHash, role: 'CUSTOMER', status: 'PENDING_VERIFICATION' },
+      select: { id: true },
+    });
+    await tx.emailVerificationToken.create({
+      data: { userId: created.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + VERIFY_TTL_MS) },
+    });
+    await audit({ action: AuditActions.USER_REGISTERED, actorId: created.id, targetId: created.id, req }, tx);
+    return created;
+  });
+  logger.info({ userId: user.id }, 'User registered');
+  fireAndForget(emailService.sendVerification(email, name, token));
+
+  res.status(202).json({ message: REGISTER_MESSAGE });
 });
 
 // ── Login / logout / me ───────────────────────────────────────────────────────
@@ -101,43 +99,14 @@ const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(128),
   totpCode: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code').optional(),
+  recoveryCode: z.string().trim().min(10).max(20).optional(),
   rememberMe: z.boolean().default(false),
 });
 
 const invalidCredentials = () => unauthorized('Invalid email or password', 'INVALID_CREDENTIALS');
 
-async function verifyAdminMfa(
-  req: Request,
-  user: { id: string; mfaSecretEnc: string | null; mfaEnabledAt: Date | null },
-  totpCode: string | undefined,
-) {
-  if (!user.mfaEnabledAt || !user.mfaSecretEnc) {
-    if (env.ADMIN_MFA_REQUIRED) {
-      throw forbidden('Administrator MFA is not configured. Run the bootstrap command to enrol.', 'MFA_SETUP_REQUIRED');
-    }
-    return;
-  }
-  if (!totpCode) throw new AppError(401, 'MFA_REQUIRED', 'Enter the 6-digit code from your authenticator app');
-
-  const step = verifyTotp(decryptSecret(user.mfaSecretEnc), totpCode);
-  // Conditional update rejects replay of a code that was already accepted.
-  const accepted =
-    step !== null &&
-    (
-      await prisma.user.updateMany({
-        where: { id: user.id, OR: [{ mfaLastUsedStep: null }, { mfaLastUsedStep: { lt: step } }] },
-        data: { mfaLastUsedStep: step },
-      })
-    ).count === 1;
-
-  if (!accepted) {
-    await audit({ action: AuditActions.LOGIN_MFA_FAILED, targetId: user.id, req });
-    throw new AppError(401, 'MFA_INVALID', 'The authentication code is invalid or was already used');
-  }
-}
-
 authRouter.post('/login', limiters.loginByIp, limiters.loginByEmail, async (req, res) => {
-  const { email, password, totpCode, rememberMe } = parseBody(loginSchema, req);
+  const { email, password, totpCode, recoveryCode, rememberMe } = parseBody(loginSchema, req);
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
@@ -151,8 +120,10 @@ authRouter.post('/login', limiters.loginByIp, limiters.loginByEmail, async (req,
   if (user.status === 'SUSPENDED' || user.status === 'DISABLED') {
     throw forbidden('This account is not active. Contact support if you believe this is a mistake.', 'ACCOUNT_INACTIVE');
   }
-  if (user.role === 'ADMIN') {
-    await verifyAdminMfa(req, user, totpCode);
+  if (user.mfaEnabledAt && user.mfaSecretEnc) {
+    await verifySecondFactor(req, user, { totpCode, recoveryCode });
+  } else if (user.role === 'ADMIN' && env.ADMIN_MFA_REQUIRED) {
+    throw forbidden('Administrator MFA is not configured. Run the bootstrap command to enrol.', 'MFA_SETUP_REQUIRED');
   }
 
   // Rotate: any session presented with this request is revoked and a fresh one issued.

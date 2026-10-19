@@ -23,7 +23,7 @@ describe('cross-customer data isolation', () => {
 
     const exp = await alice.client.post(`/api/v1/groups/${aliceGroup}/expenses`, equalExpense(alice.id, [alice.id, bob.id], 10000));
     aliceExpense = exp.body.expense.id;
-    const st = await bob.client.post(`/api/v1/groups/${aliceGroup}/settlements`, {
+    const st = await alice.client.post(`/api/v1/groups/${aliceGroup}/settlements`, {
       fromUserId: bob.id,
       toUserId: alice.id,
       amountPaise: 2000,
@@ -89,7 +89,7 @@ describe('cross-customer data isolation', () => {
 
   it('a removed member loses access immediately', async () => {
     // Settle Bob's remaining balance (he owes 3000) so he can be removed.
-    await bob.client.post(`/api/v1/groups/${aliceGroup}/settlements`, { fromUserId: bob.id, toUserId: alice.id, amountPaise: 3000, settledOn: '2026-09-14' });
+    await alice.client.post(`/api/v1/groups/${aliceGroup}/settlements`, { fromUserId: bob.id, toUserId: alice.id, amountPaise: 3000, settledOn: '2026-09-14' });
     await alice.client.delete(`/api/v1/groups/${aliceGroup}/members/${bob.id}`).expect(204);
     await bob.client.get(`/api/v1/groups/${aliceGroup}`).expect(404);
     await bob.client.get(`/api/v1/groups/${aliceGroup}/expenses/${aliceExpense}`).expect(404);

@@ -45,4 +45,5 @@ export const limiters = {
   reminders: limiter('reminders', 60 * MINUTE, 20, ipKey),
   exports: limiter('exports', 15 * MINUTE, 20, ipKey),
   oauth: limiter('oauth', 15 * MINUTE, 30, ipKey),
+  jobsTrigger: limiter('jobs-trigger', 15 * MINUTE, 10, ipKey),
 };

@@ -1,3 +1,4 @@
+import { ArrowLeft, Printer } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { Button, ErrorState, Money, Spinner } from '../../components/ui';
 import { CurrencyContext } from '../../lib/currency';
@@ -27,9 +28,13 @@ export function GroupReportPage() {
     <CurrencyContext.Provider value={data.group.currency}>
       <div className="no-print row-between section-head">
         <Link to={`/app/groups/${groupId}`} className="back-link">
-          ← Back to group
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to group
         </Link>
-        <Button onClick={() => window.print()}>Print / Save as PDF</Button>
+        <Button onClick={() => window.print()}>
+          <Printer size={16} aria-hidden="true" />
+          Print / Save as PDF
+        </Button>
       </div>
       <article className="report">
         <header className="report__header">

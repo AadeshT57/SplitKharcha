@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
 import {
   forwardRef,
   useEffect,
@@ -223,7 +224,7 @@ export function Modal({ open, onClose, title, children, wide = false }: { open: 
               {title}
             </h2>
             <button type="button" onClick={onClose} className="modal__close" aria-label="Close dialog">
-              ✕
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
           {children}
@@ -277,6 +278,7 @@ export function PaginationControls({ page, totalPages, onChange }: { page: numbe
   return (
     <nav aria-label="Pagination" className="pagination">
       <Button variant="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        <ChevronLeft size={16} aria-hidden="true" />
         Previous
       </Button>
       <span className="muted">
@@ -284,6 +286,7 @@ export function PaginationControls({ page, totalPages, onChange }: { page: numbe
       </span>
       <Button variant="secondary" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
         Next
+        <ChevronRight size={16} aria-hidden="true" />
       </Button>
     </nav>
   );
@@ -299,12 +302,21 @@ export function StatCard({ label, value, hint }: { label: string; value: ReactNo
   );
 }
 
-export function Tabs<T extends string>({ tabs, active, onChange }: { tabs: Array<{ id: T; label: string }>; active: T; onChange: (id: T) => void }) {
+export function Tabs<T extends string>({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: Array<{ id: T; label: string; icon?: LucideIcon }>;
+  active: T;
+  onChange: (id: T) => void;
+}) {
   return (
     <div role="tablist" aria-label="Sections" className="tabs">
-      {tabs.map((tab) => (
-        <button key={tab.id} role="tab" type="button" aria-selected={active === tab.id} onClick={() => onChange(tab.id)} className="tab">
-          {tab.label}
+      {tabs.map(({ id, label, icon: Icon }) => (
+        <button key={id} role="tab" type="button" aria-selected={active === id} onClick={() => onChange(id)} className="tab">
+          {Icon && <Icon size={16} aria-hidden="true" />}
+          {label}
         </button>
       ))}
     </div>

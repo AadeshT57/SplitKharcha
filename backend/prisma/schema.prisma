@@ -41,6 +41,21 @@ enum RecurrenceFrequency {
   MONTHLY
 }
 
+// A repayment counts towards balances only once the recipient has confirmed it.
+enum SettlementStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CARD
+  OTHER
+}
+
 enum AlertSeverity {
   LOW
   MEDIUM
@@ -67,11 +82,14 @@ model User {
   mfaSecretEnc    String?       @map("mfa_secret_enc")
   mfaEnabledAt    DateTime?     @map("mfa_enabled_at")
   mfaLastUsedStep Int?          @map("mfa_last_used_step")
+  // Secret generated during enrolment, promoted to mfaSecretEnc once a code from it is verified.
+  mfaPendingSecretEnc String?   @map("mfa_pending_secret_enc")
   lastLoginAt     DateTime?     @map("last_login_at")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
   sessions           Session[]
+  mfaRecoveryCodes   MfaRecoveryCode[]
   passwordResetTokens PasswordResetToken[]
   emailVerifyTokens  EmailVerificationToken[]
   groupMemberships   GroupMember[]
@@ -82,6 +100,7 @@ model User {
   settlementsFrom    Settlement[]             @relation("SettlementFrom")
   settlementsTo      Settlement[]             @relation("SettlementTo")
   settlementsCreated Settlement[]             @relation("SettlementCreator")
+  settlementsResponded Settlement[]           @relation("SettlementResponder")
   invitationsSent    Invitation[]
   auditLogsAsActor   AuditLog[]               @relation("AuditActor")
   auditLogsAsTarget  AuditLog[]               @relation("AuditTarget")
@@ -116,6 +135,20 @@ model Session {
 
   @@index([userId, revokedAt])
   @@map("sessions")
+}
+
+// Single-use backup codes for when the authenticator is unavailable. Only a keyed hash is stored.
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("mfa_recovery_codes")
 }
 
 model PasswordResetToken {
@@ -246,6 +279,15 @@ model Settlement {
   amountPaise    Int      @map("amount_paise")
   settledOn      DateTime @map("settled_on") @db.Date
   note           String?
+  method         PaymentMethod @default(OTHER)
+  // UPI transaction reference (UTR) or bank/card reference, supplied as evidence. Never set for cash.
+  reference      String?
+  status         SettlementStatus @default(CONFIRMED)
+  // Last "please confirm" nudge sent to the recipient (rate limit).
+  confirmationRequestedAt DateTime? @map("confirmation_requested_at")
+  respondedAt    DateTime? @map("responded_at")
+  respondedById  String?   @map("responded_by_id")
+  rejectReason   String?   @map("reject_reason")
   createdById    String   @map("created_by_id")
   idempotencyKey String?  @map("idempotency_key")
   createdAt      DateTime @default(now()) @map("created_at")
@@ -254,9 +296,11 @@ model Settlement {
   fromUser  User  @relation("SettlementFrom", fields: [fromUserId], references: [id], onDelete: Restrict)
   toUser    User  @relation("SettlementTo", fields: [toUserId], references: [id], onDelete: Restrict)
   createdBy User  @relation("SettlementCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  respondedBy User? @relation("SettlementResponder", fields: [respondedById], references: [id], onDelete: SetNull)
 
   @@unique([groupId, createdById, idempotencyKey])
   @@index([groupId, settledOn])
+  @@index([toUserId, status])
   @@map("settlements")
 }
 

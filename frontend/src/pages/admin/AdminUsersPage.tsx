@@ -77,9 +77,6 @@ export function AdminUsersPage() {
                     <th scope="col">User</th>
                     <th scope="col">Role</th>
                     <th scope="col">Status</th>
-                    <th scope="col" className="num-cell">
-                      Groups
-                    </th>
                     <th scope="col">Joined</th>
                     <th scope="col">Last login</th>
                   </tr>
@@ -97,7 +94,6 @@ export function AdminUsersPage() {
                       <td>
                         <Badge tone={statusTone(u.status)}>{titleCase(u.status)}</Badge>
                       </td>
-                      <td className="num-cell">{u.groupCount ?? 0}</td>
                       <td>{formatDate(u.createdAt)}</td>
                       <td>{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '—'}</td>
                     </tr>

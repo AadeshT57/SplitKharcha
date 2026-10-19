@@ -1,5 +1,22 @@
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
+  ChevronDown,
+  Download,
+  FileSpreadsheet,
+  HandCoins,
+  MessageSquareText,
+  Pencil,
+  Plus,
+  Printer,
+  Receipt,
+  Repeat,
+  Scale,
+  UsersRound,
+} from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext';
 import { Alert, Badge, Button, ConfirmDialog, ErrorState, Field, Modal, Money, Select, Spinner, Tabs, TextField } from '../../../components/ui';
 import { CurrencyContext } from '../../../lib/currency';
@@ -16,14 +33,16 @@ import { MembersTab } from './MembersTab';
 import { SettlementForm, type SettlementPrefill } from './SettlementForm';
 import { SettlementsTab } from './SettlementsTab';
 
-type Tab = 'expenses' | 'balances' | 'settlements' | 'recurring' | 'activity' | 'members';
+const TABS = ['expenses', 'balances', 'settlements', 'recurring', 'activity', 'members'] as const;
+type Tab = (typeof TABS)[number];
 
 export function GroupDetailPage() {
   const { groupId = '' } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { data, error, loading, reload } = useApi<{ group: GroupDetail }>(`/groups/${groupId}`);
-  const [tab, setTab] = useState<Tab>('expenses');
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (TABS.includes(searchParams.get('tab') as Tab) ? (searchParams.get('tab') as Tab) : 'expenses'));
   const [addingExpense, setAddingExpense] = useState(false);
   const [settlement, setSettlement] = useState<{ prefill: SettlementPrefill | null } | null>(null);
   const [editing, setEditing] = useState(false);
@@ -72,7 +91,8 @@ export function GroupDetailPage() {
   return (
     <CurrencyContext.Provider value={group.currency}>
       <Link to="/app/groups" className="back-link">
-        ← All groups
+        <ArrowLeft size={16} aria-hidden="true" />
+        All groups
       </Link>
       <div className="group-header">
         <div>
@@ -91,32 +111,45 @@ export function GroupDetailPage() {
         <div className="row">
           {!archived && (
             <>
-              <Button onClick={() => setAddingExpense(true)}>Add expense</Button>
+              <Button onClick={() => setAddingExpense(true)}>
+                <Plus size={16} aria-hidden="true" />
+                Add expense
+              </Button>
               <Button variant="secondary" onClick={() => setSettlement({ prefill: null })} disabled={group.members.length < 2}>
+                <HandCoins size={16} aria-hidden="true" />
                 Record repayment
               </Button>
             </>
           )}
           {isOwner && !archived && (
             <Button variant="ghost" onClick={() => setEditing(true)}>
+              <Pencil size={16} aria-hidden="true" />
               Edit
             </Button>
           )}
           {isOwner && (
             <Button variant="ghost" onClick={() => setArchiveOpen(true)}>
+              {archived ? <ArchiveRestore size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}
               {archived ? 'Restore' : 'Archive'}
             </Button>
           )}
           <details className="menu">
-            <summary className="btn btn--ghost">Export</summary>
+            <summary className="btn btn--ghost">
+              <Download size={16} aria-hidden="true" />
+              Export
+              <ChevronDown size={14} aria-hidden="true" className="menu__chevron" />
+            </summary>
             <div className="menu__list" role="menu">
               <a role="menuitem" href={apiUrl(`/groups/${group.id}/export?kind=expenses`)} download>
+                <FileSpreadsheet size={16} aria-hidden="true" />
                 Expenses (CSV)
               </a>
               <a role="menuitem" href={apiUrl(`/groups/${group.id}/export?kind=settlements`)} download>
+                <FileSpreadsheet size={16} aria-hidden="true" />
                 Repayments (CSV)
               </a>
               <Link role="menuitem" to={`/app/groups/${group.id}/report`}>
+                <Printer size={16} aria-hidden="true" />
                 Printable report (PDF)
               </Link>
             </div>
@@ -130,14 +163,34 @@ export function GroupDetailPage() {
         </div>
       )}
 
+      {group.repaymentsAwaitingMe > 0 && tab !== 'settlements' && (
+        <div className="section-head">
+          <Alert tone="warning">
+            <div className="row-between">
+              <span>
+                {group.repaymentsAwaitingMe === 1 ? 'Someone recorded paying you.' : `${group.repaymentsAwaitingMe} repayments to you are awaiting confirmation.`}{' '}
+                Balances update once you confirm.
+              </span>
+              <Button variant="secondary" onClick={() => setTab('settlements')}>
+                Review
+              </Button>
+            </div>
+          </Alert>
+        </div>
+      )}
+
       <Tabs
         tabs={[
-          { id: 'expenses', label: 'Expenses' },
-          { id: 'balances', label: 'Balances' },
-          { id: 'settlements', label: 'Repayments' },
-          { id: 'recurring', label: 'Repeating' },
-          { id: 'activity', label: 'Activity' },
-          { id: 'members', label: 'Members' },
+          { id: 'expenses', label: 'Expenses', icon: Receipt },
+          { id: 'balances', label: 'Balances', icon: Scale },
+          {
+            id: 'settlements',
+            label: group.repaymentsAwaitingMe > 0 ? `Repayments (${group.repaymentsAwaitingMe})` : 'Repayments',
+            icon: HandCoins,
+          },
+          { id: 'recurring', label: 'Repeating', icon: Repeat },
+          { id: 'activity', label: 'Activity', icon: MessageSquareText },
+          { id: 'members', label: 'Members', icon: UsersRound },
         ]}
         active={tab}
         onChange={setTab}
@@ -151,6 +204,7 @@ export function GroupDetailPage() {
             currentUserId={user.id}
             refreshKey={refreshKey}
             onSettle={archived ? undefined : (prefill) => setSettlement({ prefill })}
+            onReviewRepayments={() => setTab('settlements')}
           />
         )}
         {tab === 'settlements' && <SettlementsTab group={group} refreshKey={refreshKey} onChanged={refreshAll} />}

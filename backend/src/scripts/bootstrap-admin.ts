@@ -12,6 +12,7 @@ import { hashPassword } from '../lib/password.js';
 import { prisma } from '../lib/prisma.js';
 import { generateTotpSecret, otpauthUri } from '../lib/totp.js';
 import { AuditActions, audit } from '../modules/audit/audit.service.js';
+import { issueRecoveryCodes } from '../modules/auth/mfa.service.js';
 
 async function main() {
   const { values } = parseArgs({
@@ -50,13 +51,15 @@ async function main() {
       select: { id: true, email: true },
     });
     await audit({ action: AuditActions.ADMIN_BOOTSTRAPPED, actorId: null, targetId: created.id, metadata: { via: 'cli' } }, tx);
-    return created;
+    return { ...created, recoveryCodes: await issueRecoveryCodes(tx, created.id) };
   });
 
   console.log('\nAdministrator created:', admin.email);
   console.log('\nAdd this account to your authenticator app NOW. It will not be shown again.');
   console.log('  Secret :', secret);
   console.log('  URI    :', otpauthUri(secret, admin.email));
+  console.log('\nRecovery codes (each works once if the authenticator is lost). Store them offline:');
+  for (const code of admin.recoveryCodes) console.log('  ', code);
   console.log('\nThe 6-digit code is required at every admin login.\n');
 }
 

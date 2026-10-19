@@ -141,7 +141,10 @@ groupsRouter.get('/:groupId', async (req, res) => {
       members: { select: memberSelect, orderBy: { joinedAt: 'asc' } },
     },
   });
-  const totals = await prisma.expense.aggregate({ where: { groupId: group.id }, _sum: { amountPaise: true }, _count: true });
+  const [totals, repaymentsAwaitingMe] = await Promise.all([
+    prisma.expense.aggregate({ where: { groupId: group.id }, _sum: { amountPaise: true }, _count: true }),
+    prisma.settlement.count({ where: { groupId: group.id, toUserId: authOf(req).user.id, status: 'PENDING' } }),
+  ]);
 
   res.json({
     group: {
@@ -150,6 +153,7 @@ groupsRouter.get('/:groupId', async (req, res) => {
       myRole: membership.role,
       totalSpentPaise: totals._sum.amountPaise ?? 0,
       expenseCount: totals._count,
+      repaymentsAwaitingMe,
     },
   });
 });
@@ -193,9 +197,26 @@ groupsRouter.patch('/:groupId', requireGroupPermission('group.update'), requireW
 
 groupsRouter.post('/:groupId/archive', requireGroupPermission('group.archive'), async (req, res) => {
   const auth = authOf(req);
-  const { groupId } = membershipOf(req);
-  await prisma.group.updateMany({ where: { id: groupId, archivedAt: null }, data: { archivedAt: new Date() } });
-  await audit({ action: AuditActions.GROUP_ARCHIVED, actorId: auth.user.id, entityType: 'group', entityId: groupId, req });
+  const { groupId, archived } = membershipOf(req);
+  if (archived) {
+    res.status(204).end();
+    return;
+  }
+  await prisma.$transaction(async (tx) => {
+    await lockWritableGroup(tx, groupId);
+    // Archiving freezes the group, so nobody could confirm or reject these afterwards.
+    const pending = await tx.settlement.count({ where: { groupId, status: 'PENDING' } });
+    if (pending > 0) {
+      throw badRequest(
+        'PENDING_REPAYMENT',
+        pending === 1
+          ? 'One repayment is still awaiting confirmation. It must be confirmed, rejected or deleted before the group can be archived.'
+          : `${pending} repayments are still awaiting confirmation. They must be confirmed, rejected or deleted before the group can be archived.`,
+      );
+    }
+    await tx.group.update({ where: { id: groupId }, data: { archivedAt: new Date() } });
+    await audit({ action: AuditActions.GROUP_ARCHIVED, actorId: auth.user.id, entityType: 'group', entityId: groupId, req }, tx);
+  });
   res.status(204).end();
 });
 
@@ -212,11 +233,29 @@ groupsRouter.post('/:groupId/restore', requireGroupPermission('group.archive'), 
 groupsRouter.get('/:groupId/balances', async (req, res) => {
   const auth = authOf(req);
   const { groupId, currency } = membershipOf(req);
-  const [balances, members] = await Promise.all([
+  const [balances, members, pendingPairs] = await Promise.all([
     netBalancesForGroup(groupId),
     prisma.groupMember.findMany({ where: { groupId }, select: { userId: true } }),
+    prisma.settlement.groupBy({
+      by: ['fromUserId', 'toUserId'],
+      where: { groupId, status: 'PENDING' },
+      _sum: { amountPaise: true },
+      _count: { _all: true },
+    }),
   ]);
   for (const m of members) if (!balances.has(m.userId)) balances.set(m.userId, 0);
+
+  // Awaiting the recipient's confirmation: not in balances yet, but shown so nobody pays twice.
+  const pending = pendingPairs.map((p) => ({
+    fromUserId: p.fromUserId,
+    toUserId: p.toUserId,
+    amountPaise: p._sum.amountPaise ?? 0,
+    count: p._count._all,
+  }));
+  const pendingBetween = (from: string, to: string) =>
+    pending.find((p) => p.fromUserId === from && p.toUserId === to)?.amountPaise ?? 0;
+  const pendingTotal = (key: 'fromUserId' | 'toUserId', userId: string) =>
+    pending.filter((p) => p[key] === userId).reduce((sum, p) => sum + p.amountPaise, 0);
 
   const users = await prisma.user.findMany({
     where: { id: { in: [...balances.keys()] } },
@@ -229,20 +268,31 @@ groupsRouter.get('/:groupId/balances', async (req, res) => {
   res.json({
     currency,
     balances: [...balances]
-      .map(([userId, netPaise]) => ({ userId, name: nameOf(userId), netPaise, isMember: memberIds.has(userId) }))
+      .map(([userId, netPaise]) => ({
+        userId,
+        name: nameOf(userId),
+        netPaise,
+        pendingOutPaise: pendingTotal('fromUserId', userId),
+        pendingInPaise: pendingTotal('toUserId', userId),
+        isMember: memberIds.has(userId),
+      }))
       .sort((a, b) => b.netPaise - a.netPaise || a.name.localeCompare(b.name)),
     suggestedTransfers: simplifyDebts(balances).map((t) => {
       const recipient = userById.get(t.toUserId);
       const debtor = userById.get(t.fromUserId);
+      const pendingPaise = pendingBetween(t.fromUserId, t.toUserId);
       return {
         ...t,
         fromName: nameOf(t.fromUserId),
         toName: nameOf(t.toUserId),
+        pendingPaise,
         // UPI only settles rupees; shown to the person who has to pay.
         toUpiId: currency === 'INR' && t.fromUserId === auth.user.id && memberIds.has(t.toUserId) ? (recipient?.upiId ?? null) : null,
-        canRemind: t.toUserId === auth.user.id && memberIds.has(t.fromUserId) && (debtor?.emailReminders ?? false),
+        canRemind:
+          t.toUserId === auth.user.id && pendingPaise === 0 && memberIds.has(t.fromUserId) && (debtor?.emailReminders ?? false),
       };
     }),
+    pendingRepayments: pending.map((p) => ({ ...p, fromName: nameOf(p.fromUserId), toName: nameOf(p.toUserId) })),
   });
 });
 
@@ -359,6 +409,12 @@ groupsRouter.delete('/:groupId/members/:userId', requireWritableGroup, async (re
       throw badRequest('OUTSTANDING_BALANCE', 'This member has an outstanding balance. Settle up before removing them.', {
         balancePaise: balance,
       });
+    }
+    const pending = await tx.settlement.count({
+      where: { groupId: membership.groupId, status: 'PENDING', OR: [{ fromUserId: userId }, { toUserId: userId }] },
+    });
+    if (pending > 0) {
+      throw badRequest('PENDING_REPAYMENT', 'A repayment involving this member is awaiting confirmation. Confirm, reject or delete it first.');
     }
     await tx.groupMember.delete({ where: { groupId_userId: { groupId: membership.groupId, userId } } });
     await audit(

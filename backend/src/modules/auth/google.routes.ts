@@ -3,15 +3,17 @@ import type { Request, Response } from 'express';
 import { Router } from 'express';
 import { z } from 'zod';
 import { env, isProduction } from '../../config/env.js';
-import { notFound } from '../../common/errors.js';
+import { notFound, unauthorized } from '../../common/errors.js';
 import { issueCsrfToken } from '../../common/middleware/csrf.js';
 import { limiters } from '../../common/middleware/rateLimit.js';
-import { generateToken, safeEqual } from '../../lib/crypto.js';
+import { parseBody } from '../../common/validation.js';
+import { decryptSecret, encryptSecret, generateToken, safeEqual } from '../../lib/crypto.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
 import { AuditActions, audit } from '../audit/audit.service.js';
 import { emailService } from '../email/email.service.js';
 import { getSettings } from '../settings/settings.service.js';
+import { verifySecondFactor } from './mfa.service.js';
 import { SESSION_COOKIE, createSession, revokeSessionByToken, setSessionCookie } from './session.service.js';
 
 export const googleRouter = Router();
@@ -210,18 +212,69 @@ googleRouter.get('/callback', limiters.oauth, async (req, res) => {
     return fail(res, result.code);
   }
 
-  const previous = req.cookies?.[SESSION_COOKIE] as string | undefined;
-  if (previous) await revokeSessionByToken(previous);
-  const token = await prisma.$transaction(async (tx) => {
-    const t = await createSession(tx, result.userId, req, flow.remember);
-    await tx.user.update({ where: { id: result.userId }, data: { lastLoginAt: new Date() } });
-    await audit({ action: AuditActions.GOOGLE_LOGIN, actorId: result.userId, targetId: result.userId, metadata: { rememberMe: flow.remember }, req }, tx);
-    return t;
-  });
-  setSessionCookie(res, token, flow.remember);
-  issueCsrfToken(res);
   if (result.linked) {
     emailService.sendGoogleLinked(identity.email).catch((err: unknown) => logger.error({ err }, 'Notification failed'));
   }
+
+  const mfa = await prisma.user.findUniqueOrThrow({ where: { id: result.userId }, select: { mfaEnabledAt: true } });
+  if (mfa.mfaEnabledAt) {
+    // Google proves the first factor only; the session is issued after the authenticator step.
+    const pending: PendingMfa = { userId: result.userId, remember: flow.remember, next: flow.next, exp: Date.now() + PENDING_MFA_TTL_MS };
+    res.cookie(PENDING_MFA_COOKIE, encryptSecret(JSON.stringify(pending)), { ...flowCookieOptions, maxAge: PENDING_MFA_TTL_MS });
+    return res.redirect(303, `${env.APP_URL}/login?mfa=google`);
+  }
+
+  await startSession(req, res, result.userId, flow.remember);
   res.redirect(303, `${env.APP_URL}${flow.next || '/app'}`);
+});
+
+const PENDING_MFA_COOKIE = 'sc_oauth_mfa';
+const PENDING_MFA_TTL_MS = 5 * 60 * 1000;
+const pendingMfaSchema = z.object({ userId: z.string(), remember: z.boolean(), next: z.string(), exp: z.number() });
+type PendingMfa = z.infer<typeof pendingMfaSchema>;
+
+/** The cookie is AES-GCM encrypted and authenticated, so it cannot be forged or edited to another user. */
+function readPendingMfa(raw: string | undefined): PendingMfa | null {
+  if (!raw) return null;
+  try {
+    const parsed = pendingMfaSchema.safeParse(JSON.parse(decryptSecret(raw)));
+    return parsed.success && parsed.data.exp > Date.now() ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function startSession(req: Request, res: Response, userId: string, remember: boolean) {
+  const previous = req.cookies?.[SESSION_COOKIE] as string | undefined;
+  if (previous) await revokeSessionByToken(previous);
+  const token = await prisma.$transaction(async (tx) => {
+    const t = await createSession(tx, userId, req, remember);
+    await tx.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+    await audit({ action: AuditActions.GOOGLE_LOGIN, actorId: userId, targetId: userId, metadata: { rememberMe: remember }, req }, tx);
+    return t;
+  });
+  setSessionCookie(res, token, remember);
+  issueCsrfToken(res);
+}
+
+const googleMfaSchema = z.object({
+  totpCode: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code').optional(),
+  recoveryCode: z.string().trim().min(10).max(20).optional(),
+});
+
+googleRouter.post('/mfa', limiters.loginByIp, async (req, res) => {
+  const pending = readPendingMfa(req.cookies?.[PENDING_MFA_COOKIE] as string | undefined);
+  if (!pending) throw unauthorized('Your Google sign-in expired. Start again.', 'MFA_SESSION_EXPIRED');
+  const factor = parseBody(googleMfaSchema, req);
+
+  const user = await prisma.user.findUnique({ where: { id: pending.userId } });
+  if (!user || user.deletedAt || user.status === 'SUSPENDED' || user.status === 'DISABLED' || !user.mfaEnabledAt || !user.mfaSecretEnc) {
+    res.clearCookie(PENDING_MFA_COOKIE, flowCookieOptions);
+    throw unauthorized('Your Google sign-in expired. Start again.', 'MFA_SESSION_EXPIRED');
+  }
+  await verifySecondFactor(req, user, factor);
+
+  res.clearCookie(PENDING_MFA_COOKIE, flowCookieOptions);
+  await startSession(req, res, user.id, pending.remember);
+  res.json({ next: pending.next || '/app' });
 });

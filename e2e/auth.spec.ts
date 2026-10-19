@@ -35,13 +35,34 @@ test('a failed login gives a generic message', async ({ page }) => {
 
 test('customers are kept out of the admin portal and its API', async ({ page }) => {
   await loginAsCustomer(page, 'asha');
-  await page.goto('/admin/dashboard');
-  await expect(page).toHaveURL(/\/app\/dashboard$/);
-  await expect(page.getByRole('heading', { name: 'Platform overview' })).toHaveCount(0);
+  for (const path of ['/admin', '/admin/dashboard', '/admin/users', '/admin/audit-logs', '/admin/settings', '/admin/alerts']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Page not found' }), path).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Platform overview' })).toHaveCount(0);
+  }
 
-  for (const path of ['/api/v1/admin/users', '/api/v1/admin/alerts', '/api/v1/admin/dashboard']) {
+  for (const path of ['/api/v1/admin/users', '/api/v1/admin/alerts', '/api/v1/admin/dashboard', '/api/v1/admin/audit-logs']) {
     const res = await page.request.get(path);
     expect(res.status(), path).toBe(403);
+  }
+});
+
+test('admins cannot open customer pages or customer data', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(demoEmail('admin'));
+  await page.getByLabel('Password').fill(DEMO_PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  // The previous step's code: replay protection only accepts newer steps, and the next test logs in again.
+  await page.getByLabel('Authentication code').fill(adminTotp(-1));
+  await page.getByRole('button', { name: 'Verify and log in' }).click();
+  await expect(page.getByRole('heading', { name: 'Platform overview' })).toBeVisible();
+
+  for (const path of ['/app/dashboard', '/app/groups', '/app/profile', '/invite?token=x']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Page not found' }), path).toBeVisible();
+  }
+  for (const path of ['/api/v1/groups', '/api/v1/dashboard']) {
+    expect((await page.request.get(path)).status(), path).toBe(403);
   }
 });
 
@@ -70,6 +91,7 @@ test('admin signs in with MFA and reviews security alerts', async ({ page }) => 
 
 test('logging out ends the session on the server', async ({ page }) => {
   await loginAsCustomer(page, 'vikram');
+  await page.locator('.user-menu__trigger').click();
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login/);
   const me = await page.request.get('/api/v1/auth/me');

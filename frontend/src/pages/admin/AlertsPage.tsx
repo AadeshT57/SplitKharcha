@@ -1,3 +1,4 @@
+import { CheckCheck, CircleAlert, List } from 'lucide-react';
 import { useState } from 'react';
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, Modal, PageHeader, PaginationControls, Spinner, Tabs, TextField } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
@@ -38,7 +39,7 @@ export function AlertsPage() {
     <>
       <PageHeader
         title="Security alerts"
-        description="Raised automatically from the audit log: repeated failed logins, administrator MFA failures, bursts of password resets, mass suspensions and frequent use of exceptional financial access."
+        description="Raised automatically from the audit log: repeated failed logins, administrator MFA failures, bursts of password resets and mass suspensions."
         actions={
           <Button variant="secondary" loading={busy && !ack} onClick={() => void scan()}>
             Check now
@@ -48,9 +49,9 @@ export function AlertsPage() {
       {scanMsg && <Alert tone="info">{scanMsg}</Alert>}
       <Tabs
         tabs={[
-          { id: 'open', label: data ? `Open (${data.openCount})` : 'Open' },
-          { id: 'acknowledged', label: 'Acknowledged' },
-          { id: 'all', label: 'All' },
+          { id: 'open', label: data ? `Open (${data.openCount})` : 'Open', icon: CircleAlert },
+          { id: 'acknowledged', label: 'Acknowledged', icon: CheckCheck },
+          { id: 'all', label: 'All', icon: List },
         ]}
         active={status}
         onChange={(s) => {

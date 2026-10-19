@@ -281,7 +281,7 @@ describe('account data export and deletion', () => {
     const blocked = await ben.client.post('/api/v1/account/delete', { password: PASSWORD, confirm: 'DELETE' });
     expect(blocked.body.error.code).toBe('OUTSTANDING_BALANCE');
 
-    await ben.client.post(`/api/v1/groups/${groupId}/settlements`, { fromUserId: ben.id, toUserId: asha.id, amountPaise: 500, settledOn: '2026-09-13' });
+    await asha.client.post(`/api/v1/groups/${groupId}/settlements`, { fromUserId: ben.id, toUserId: asha.id, amountPaise: 500, settledOn: '2026-09-13' });
     const solo = await ben.client.post('/api/v1/groups', { name: 'Just me' });
     const done = await ben.client.post('/api/v1/account/delete', { password: PASSWORD, confirm: 'DELETE' });
     expect(done.status).toBe(200);

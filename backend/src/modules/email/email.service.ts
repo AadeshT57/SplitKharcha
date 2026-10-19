@@ -5,6 +5,15 @@ import { logger } from '../../lib/logger.js';
 
 export type OutgoingEmail = { to: string; subject: string; text: string; html: string };
 
+type PaymentMethodName = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CARD' | 'OTHER';
+const PAYMENT_METHOD_LABELS: Record<PaymentMethodName, string> = {
+  CASH: 'cash',
+  UPI: 'UPI',
+  BANK_TRANSFER: 'bank transfer',
+  CARD: 'card',
+  OTHER: 'another method',
+};
+
 /** Non-production only: captured messages so tests and local development can follow email links. */
 export const devOutbox: OutgoingEmail[] = [];
 
@@ -95,17 +104,6 @@ export const emailService = {
     );
   },
 
-  sendRegistrationAttempt(to: string) {
-    return send(
-      to,
-      'SpendCircle sign-up attempt',
-      layout('Someone tried to register with your email', [
-        'An account already exists for this email address. If this was you, log in or reset your password instead.',
-        'If it was not you, no action is needed.',
-      ]),
-    );
-  },
-
   sendPaymentReminder(
     to: string,
     p: { debtorName: string; creditorName: string; groupName: string; groupId: string; amountMinor: number; currency: string },
@@ -170,6 +168,85 @@ export const emailService = {
         'Past shared expenses remain in your former groups under the name "Deleted user" so their balances stay correct.',
         'If you did not do this, contact support immediately.',
       ]),
+    );
+  },
+
+  sendMfaChanged(to: string, change: 'enabled' | 'disabled' | 'codes-regenerated') {
+    const copy = {
+      enabled: ['Two-step verification turned on', 'From now on, logging in also needs a code from your authenticator app or one of your recovery codes.'],
+      disabled: ['Two-step verification turned off', 'Logging in now needs only your password or Google account.'],
+      'codes-regenerated': ['New recovery codes created', 'Your previous recovery codes no longer work. Keep the new ones somewhere safe.'],
+    } as const;
+    const [heading, body] = copy[change];
+    return send(
+      to,
+      `SpendCircle: ${heading.toLowerCase()}`,
+      layout(heading, [body, 'If this was not you, reset your password immediately and review your active sessions.']),
+    );
+  },
+
+  sendRecoveryCodeUsed(to: string, remaining: number) {
+    return send(
+      to,
+      'A SpendCircle recovery code was used',
+      layout('Recovery code used to log in', [
+        `One of your recovery codes was just used to log in. You have ${remaining} unused ${remaining === 1 ? 'code' : 'codes'} left.`,
+        remaining <= 3 ? 'Create a new set under Security → Two-step verification soon.' : 'Each code works only once.',
+        'If this was not you, reset your password immediately and review your active sessions.',
+      ]),
+    );
+  },
+
+  sendRepaymentToConfirm(
+    to: string,
+    p: {
+      recipientName: string;
+      payerName: string;
+      groupName: string;
+      groupId: string;
+      amountMinor: number;
+      currency: string;
+      method: PaymentMethodName;
+      settledOn: string;
+      reference: string | null;
+      reminder?: boolean;
+    },
+  ) {
+    const amount = formatMoney(p.amountMinor, p.currency);
+    const how = p.method === 'OTHER' ? '' : ` by ${PAYMENT_METHOD_LABELS[p.method]}`;
+    return send(
+      to,
+      p.reminder ? `Reminder: did ${p.payerName} pay you ${amount}?` : `Did ${p.payerName} pay you ${amount}?`,
+      layout(
+        `Hi ${p.recipientName}`,
+        [
+          `${p.payerName} recorded paying you ${amount}${how} on ${p.settledOn} in "${p.groupName}".`,
+          ...(p.reference ? [`Transaction reference: ${p.reference}`] : []),
+          ...(p.reminder ? [`${p.payerName} is still waiting for you to confirm whether it arrived.`] : []),
+          'Check that the money reached you, then confirm or reject it in SpendCircle. Balances only change once you confirm.',
+        ],
+        { label: 'Review repayment', url: `${env.APP_URL}/app/groups/${encodeURIComponent(p.groupId)}?tab=settlements` },
+      ),
+    );
+  },
+
+  sendRepaymentRejected(
+    to: string,
+    p: { payerName: string; recipientName: string; groupName: string; groupId: string; amountMinor: number; currency: string; reason: string | null },
+  ) {
+    const amount = formatMoney(p.amountMinor, p.currency);
+    return send(
+      to,
+      `Repayment of ${amount} was not confirmed`,
+      layout(
+        `Hi ${p.payerName}`,
+        [
+          `${p.recipientName} said they did not receive the ${amount} repayment recorded in "${p.groupName}". Balances were not changed.`,
+          ...(p.reason ? [`Their note: ${p.reason}`] : []),
+          'Check the transfer with them, then record it again once it has gone through.',
+        ],
+        { label: 'Open group', url: `${env.APP_URL}/app/groups/${encodeURIComponent(p.groupId)}?tab=settlements` },
+      ),
     );
   },
 

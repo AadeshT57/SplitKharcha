@@ -23,9 +23,13 @@ function base32Decode(input: string): Buffer {
 
 /** RFC 6238 code for the seeded admin, for the given 30-second step offset. */
 export function adminTotp(stepOffset = 0): string {
+  return totp(ADMIN_TOTP_SECRET, stepOffset);
+}
+
+export function totp(secret: string, stepOffset = 0): string {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + stepOffset));
-  const hmac = createHmac('sha1', base32Decode(ADMIN_TOTP_SECRET)).update(counter).digest();
+  const hmac = createHmac('sha1', base32Decode(secret)).update(counter).digest();
   const offset = hmac[hmac.length - 1]! & 0x0f;
   const code = ((hmac[offset]! & 0x7f) << 24) | (hmac[offset + 1]! << 16) | (hmac[offset + 2]! << 8) | hmac[offset + 3]!;
   return String(code % 1_000_000).padStart(6, '0');

@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { type ThemeChoice, getThemeChoice, setThemeChoice } from '../lib/theme';
+import { type ThemeChoice, setThemeChoice, useThemeChoice } from '../lib/theme';
 
 const OPTIONS: Array<{ id: ThemeChoice; label: string }> = [
   { id: 'light', label: 'Light' },
@@ -8,7 +7,7 @@ const OPTIONS: Array<{ id: ThemeChoice; label: string }> = [
 ];
 
 export function ThemePicker({ compact = false }: { compact?: boolean }) {
-  const [choice, setChoice] = useState<ThemeChoice>(getThemeChoice);
+  const choice = useThemeChoice();
   return (
     <div role="radiogroup" aria-label="Colour theme" className={compact ? 'segmented segmented--compact' : 'segmented'}>
       {OPTIONS.map((o) => (
@@ -18,10 +17,7 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
             name={compact ? 'theme-compact' : 'theme'}
             value={o.id}
             checked={choice === o.id}
-            onChange={() => {
-              setChoice(o.id);
-              setThemeChoice(o.id);
-            }}
+            onChange={() => setThemeChoice(o.id)}
             className="sr-only"
           />
           {o.label}

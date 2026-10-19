@@ -42,7 +42,7 @@
 }
 
 .btn--danger {
-  background: var(--clay);
+  background: var(--danger);
   color: var(--white);
 }
 .btn--danger:not(:disabled):hover {
@@ -412,7 +412,9 @@ textarea.control {
 }
 
 .modal__close {
-  padding: var(--space-1) var(--space-2);
+  display: inline-grid;
+  place-items: center;
+  padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -470,6 +472,9 @@ textarea.control {
 }
 
 .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-bottom: -1px;
   padding: var(--space-2) var(--space-4);
   border: 0;
@@ -530,6 +535,22 @@ a.list-item:hover,
 
 .panel-list .list-item {
   padding: var(--space-3) var(--space-4);
+}
+
+.panel-list .list-item--pending {
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+
+.panel-list .list-item--rejected {
+  opacity: 0.75;
+}
+
+.warning-list {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.1rem;
+}
+.warning-list li + li {
+  margin-top: var(--space-1);
 }
 
 .panel-list a.list-item:hover {
