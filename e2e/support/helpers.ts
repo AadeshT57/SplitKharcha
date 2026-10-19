@@ -38,7 +38,7 @@ export function totp(secret: string, stepOffset = 0): string {
 export async function loginAsCustomer(page: Page, name: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(demoEmail(name));
-  await page.getByLabel('Password').fill(DEMO_PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/app\/dashboard$/);
 }

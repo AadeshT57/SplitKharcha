@@ -169,6 +169,39 @@ textarea.control {
   resize: vertical;
 }
 
+.password-control {
+  position: relative;
+}
+
+.password-control .control {
+  padding-right: 2.75rem;
+}
+
+.password-control__toggle {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-60);
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition:
+    color var(--transition),
+    background-color var(--transition);
+}
+
+.password-control__toggle:hover {
+  background: var(--sand);
+  color: var(--ink);
+}
+
 .control--narrow {
   width: 8rem;
 }

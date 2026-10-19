@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { GoogleSignInButton, GoogleSignInError } from '../../components/GoogleSignIn';
-import { Alert, Button, TextField } from '../../components/ui';
+import { Alert, Button, PasswordField, TextField } from '../../components/ui';
 import { AuthCard } from '../../layouts/PublicLayout';
 import { ApiError, api } from '../../lib/api';
 
@@ -147,9 +147,8 @@ export function LoginPage() {
       <form onSubmit={onSubmit} className="stack" noValidate>
         {error ? <Alert>{error}</Alert> : <GoogleSignInError />}
         <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} readOnly={needsCode} />
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="current-password"
           required
           value={password}

@@ -61,7 +61,7 @@ test('a customer turns on two-step verification and can log in with a recovery c
   await expect(page).toHaveURL(/\/login/);
 
   await page.getByLabel('Email').fill(demoEmail('vikram'));
-  await page.getByLabel('Password').fill(DEMO_PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByLabel('Authentication code')).toBeVisible();
   await page.getByRole('button', { name: /Use a recovery code/ }).click();

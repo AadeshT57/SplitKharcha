@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { GoogleSignInButton } from '../../components/GoogleSignIn';
-import { Alert, Button, TextField } from '../../components/ui';
+import { Alert, Button, PasswordField, TextField } from '../../components/ui';
 import { AuthCard } from '../../layouts/PublicLayout';
 import { ApiError, api } from '../../lib/api';
 
@@ -88,20 +88,30 @@ export function RegisterPage() {
         )}
         <TextField label="Full name" autoComplete="name" value={form.name} onChange={set('name')} error={fieldErrors['name']} />
         <TextField label="Email" type="email" autoComplete="email" value={form.email} onChange={set('email')} error={fieldErrors['email']} />
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="new-password"
           hint="At least 10 characters, with a letter and a number."
           value={form.password}
           onChange={set('password')}
           error={fieldErrors['password']}
         />
-        <TextField label="Confirm password" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} error={fieldErrors['confirm']} />
+        <PasswordField label="Confirm password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} error={fieldErrors['confirm']} />
         <Button type="submit" block loading={submitting}>
           Create account
         </Button>
         <GoogleSignInButton label="Sign up with Google" />
+        <p className="text-center text-sm muted">
+          By creating an account, you agree to the{' '}
+          <Link to="/terms" className="link">
+            Terms of Use
+          </Link>{' '}
+          and{' '}
+          <Link to="/privacy" className="link">
+            Privacy Policy
+          </Link>
+          .
+        </p>
         <p className="text-center text-sm muted">
           Already have an account?{' '}
           <Link to="/login" className="link">

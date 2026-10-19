@@ -16,7 +16,7 @@ test('public registration has no role choice and creates a customer awaiting ver
 
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('E2eTesting123');
+  await page.getByLabel('Password', { exact: true }).fill('E2eTesting123');
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/app\//);
   await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
@@ -25,10 +25,24 @@ test('public registration has no role choice and creates a customer awaiting ver
   expect((await me.json()).user.role).toBe('CUSTOMER');
 });
 
+test('the eye button shows and hides the password', async ({ page }) => {
+  await page.goto('/login');
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill('secret-value-1');
+  await expect(password).toHaveAttribute('type', 'password');
+
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(password).toHaveValue('secret-value-1');
+
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+});
+
 test('a failed login gives a generic message', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(demoEmail('asha'));
-  await page.getByLabel('Password').fill('not-the-password-1');
+  await page.getByLabel('Password', { exact: true }).fill('not-the-password-1');
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('alert')).toContainText(/invalid email or password/i);
 });
@@ -50,7 +64,7 @@ test('customers are kept out of the admin portal and its API', async ({ page }) 
 test('admins cannot open customer pages or customer data', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(demoEmail('admin'));
-  await page.getByLabel('Password').fill(DEMO_PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Log in' }).click();
   // The previous step's code: replay protection only accepts newer steps, and the next test logs in again.
   await page.getByLabel('Authentication code').fill(adminTotp(-1));
@@ -69,7 +83,7 @@ test('admins cannot open customer pages or customer data', async ({ page }) => {
 test('admin signs in with MFA and reviews security alerts', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(demoEmail('admin'));
-  await page.getByLabel('Password').fill(DEMO_PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Log in' }).click();
 
   const code = page.getByLabel('Authentication code');

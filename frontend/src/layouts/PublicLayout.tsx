@@ -76,6 +76,8 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
             <Link to="/login">Log in</Link>
             {canRegister && <Link to="/register">Create account</Link>}
             <Link to="/forgot-password">Forgot password</Link>
+            <Link to="/privacy">Privacy Policy</Link>
+            <Link to="/terms">Terms of Use</Link>
           </div>
           <ThemePicker compact />
         </div>

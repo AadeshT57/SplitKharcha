@@ -1,9 +1,10 @@
-import { ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, X, type LucideIcon } from 'lucide-react';
 import {
   forwardRef,
   useEffect,
   useId,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -106,6 +107,35 @@ export function TextField({
   return (
     <Field label={label} error={error} {...(hint ? { hint } : {})}>
       {({ id, describedBy }) => <Input ref={ref} id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} {...props} />}
+    </Field>
+  );
+}
+
+export function PasswordField({
+  label,
+  error,
+  hint,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; error?: string | undefined; hint?: string }) {
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <Field label={label} error={error} {...(hint ? { hint } : {})}>
+      {({ id, describedBy }) => (
+        <div className="password-control">
+          <Input id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} {...props} type={visible ? 'text' : 'password'} />
+          <button
+            type="button"
+            className="password-control__toggle"
+            onClick={() => setVisible((v) => !v)}
+            aria-label={visible ? 'Hide password' : 'Show password'}
+            aria-controls={id}
+            aria-pressed={visible}
+          >
+            <Icon size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </Field>
   );
 }

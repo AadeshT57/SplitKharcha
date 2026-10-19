@@ -19,6 +19,7 @@ import { GroupReportPage } from './pages/app/GroupReportPage';
 import { GroupDetailPage } from './pages/app/group/GroupDetailPage';
 import { GroupsPage } from './pages/app/GroupsPage';
 import { LandingPage } from './pages/public/LandingPage';
+import { PrivacyPage, TermsPage } from './pages/public/LegalPages';
 import { LoginPage } from './pages/public/LoginPage';
 import { RegisterPage } from './pages/public/RegisterPage';
 import { ForgotPasswordPage, NotFoundPage, ResetPasswordPage, VerifyEmailPage } from './pages/public/TokenPages';
@@ -54,6 +55,8 @@ export function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
       </Route>
 
       <Route
