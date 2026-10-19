@@ -1,4 +1,4 @@
-# SpendCircle API
+# SplitKharcha API
 
 Express + TypeScript REST API. Week 1 ships a health check, environment validation, and error-handling conventions. Business features start in Week 2.
 

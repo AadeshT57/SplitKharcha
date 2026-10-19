@@ -30,7 +30,7 @@ const envSchema = z
     SMTP_PORT: z.coerce.number().int().positive().default(587),
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
-    EMAIL_FROM: z.string().min(1).default('SpendCircle <no-reply@spendcircle.local>'),
+    EMAIL_FROM: z.string().min(1).default('SplitKharcha <no-reply@splitkharcha.local>'),
     // Used for calendar dates such as "today" for recurring expenses.
     APP_TIMEZONE: z
       .string()

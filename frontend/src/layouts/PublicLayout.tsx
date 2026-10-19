@@ -70,7 +70,7 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
         <div className="site-footer__inner">
           <div className="site-footer__brand">
             <Logo />
-            <p>SpendCircle records shared expenses and repayments. It never moves money between bank accounts.</p>
+            <p>SplitKharcha records shared expenses and repayments. It never moves money between bank accounts.</p>
           </div>
           <div className="site-footer__links">
             <Link to="/login">Log in</Link>
@@ -79,7 +79,7 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
           </div>
           <ThemePicker compact />
         </div>
-        <p className="site-footer__legal">© {new Date().getFullYear()} SpendCircle</p>
+        <p className="site-footer__legal">© {new Date().getFullYear()} SplitKharcha</p>
       </footer>
     </div>
   );

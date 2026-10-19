@@ -37,7 +37,7 @@ function layout(heading: string, paragraphs: string[], action?: { label: string;
 <h2 style="color:#0f766e">${escapeHtml(heading)}</h2>
 ${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')}
 ${action ? `<p><a href="${escapeHtml(action.url)}" style="display:inline-block;background:#0f766e;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">${escapeHtml(action.label)}</a></p><p style="font-size:12px;color:#6b7280">Or paste this link into your browser: ${escapeHtml(action.url)}</p>` : ''}
-<p style="font-size:12px;color:#6b7280">SpendCircle records shared expenses. It never moves money between bank accounts.</p>
+<p style="font-size:12px;color:#6b7280">SplitKharcha records shared expenses. It never moves money between bank accounts.</p>
 </div>`;
   return { text, html };
 }
@@ -70,8 +70,8 @@ export const emailService = {
   sendVerification(to: string, name: string, token: string) {
     return send(
       to,
-      'Verify your SpendCircle email',
-      layout(`Welcome, ${name}`, ['Confirm your email address to start using SpendCircle. This link expires in 24 hours.'], {
+      'Verify your SplitKharcha email',
+      layout(`Welcome, ${name}`, ['Confirm your email address to start using SplitKharcha. This link expires in 24 hours.'], {
         label: 'Verify email',
         url: link('/verify-email', token),
       }),
@@ -81,7 +81,7 @@ export const emailService = {
   sendPasswordReset(to: string, token: string) {
     return send(
       to,
-      'Reset your SpendCircle password',
+      'Reset your SplitKharcha password',
       layout(
         'Password reset requested',
         [
@@ -96,9 +96,9 @@ export const emailService = {
   sendPasswordChanged(to: string) {
     return send(
       to,
-      'Your SpendCircle password was changed',
+      'Your SplitKharcha password was changed',
       layout('Password changed', [
-        'The password for your SpendCircle account was just changed and all other sessions were signed out.',
+        'The password for your SplitKharcha account was just changed and all other sessions were signed out.',
         'If this was not you, reset your password immediately using "Forgot password" on the login page.',
       ]),
     );
@@ -116,7 +116,7 @@ export const emailService = {
         `Hi ${p.debtorName}`,
         [
           `${p.creditorName} sent you a friendly reminder about ${amount} in "${p.groupName}".`,
-          'Once you have paid them, record the repayment in SpendCircle so everyone’s balances stay correct.',
+          'Once you have paid them, record the repayment in SplitKharcha so everyone’s balances stay correct.',
           OPT_OUT_LINE,
         ],
         { label: 'Open group', url: `${env.APP_URL}/app/groups/${encodeURIComponent(p.groupId)}` },
@@ -135,7 +135,7 @@ export const emailService = {
     );
     return send(
       to,
-      'Your SpendCircle weekly summary',
+      'Your SplitKharcha weekly summary',
       layout(
         `Your week, ${p.name}`,
         [
@@ -151,7 +151,7 @@ export const emailService = {
   sendSecurityAlert(to: string, p: { summary: string; severity: string }) {
     return send(
       to,
-      `[SpendCircle ${p.severity}] Security alert`,
+      `[SplitKharcha ${p.severity}] Security alert`,
       layout('New security alert', [p.summary, 'Review it in the admin portal and acknowledge it once handled.'], {
         label: 'Open alerts',
         url: `${env.APP_URL}/admin/alerts`,
@@ -162,9 +162,9 @@ export const emailService = {
   sendAccountDeleted(to: string) {
     return send(
       to,
-      'Your SpendCircle account was deleted',
+      'Your SplitKharcha account was deleted',
       layout('Account deleted', [
-        'Your SpendCircle account has been deleted and you have been signed out everywhere.',
+        'Your SplitKharcha account has been deleted and you have been signed out everywhere.',
         'Past shared expenses remain in your former groups under the name "Deleted user" so their balances stay correct.',
         'If you did not do this, contact support immediately.',
       ]),
@@ -180,7 +180,7 @@ export const emailService = {
     const [heading, body] = copy[change];
     return send(
       to,
-      `SpendCircle: ${heading.toLowerCase()}`,
+      `SplitKharcha: ${heading.toLowerCase()}`,
       layout(heading, [body, 'If this was not you, reset your password immediately and review your active sessions.']),
     );
   },
@@ -188,7 +188,7 @@ export const emailService = {
   sendRecoveryCodeUsed(to: string, remaining: number) {
     return send(
       to,
-      'A SpendCircle recovery code was used',
+      'A SplitKharcha recovery code was used',
       layout('Recovery code used to log in', [
         `One of your recovery codes was just used to log in. You have ${remaining} unused ${remaining === 1 ? 'code' : 'codes'} left.`,
         remaining <= 3 ? 'Create a new set under Security → Two-step verification soon.' : 'Each code works only once.',
@@ -223,7 +223,7 @@ export const emailService = {
           `${p.payerName} recorded paying you ${amount}${how} on ${p.settledOn} in "${p.groupName}".`,
           ...(p.reference ? [`Transaction reference: ${p.reference}`] : []),
           ...(p.reminder ? [`${p.payerName} is still waiting for you to confirm whether it arrived.`] : []),
-          'Check that the money reached you, then confirm or reject it in SpendCircle. Balances only change once you confirm.',
+          'Check that the money reached you, then confirm or reject it in SplitKharcha. Balances only change once you confirm.',
         ],
         { label: 'Review repayment', url: `${env.APP_URL}/app/groups/${encodeURIComponent(p.groupId)}?tab=settlements` },
       ),
@@ -253,9 +253,9 @@ export const emailService = {
   sendGoogleLinked(to: string) {
     return send(
       to,
-      'Google sign-in added to your SpendCircle account',
+      'Google sign-in added to your SplitKharcha account',
       layout('Google sign-in enabled', [
-        'You can now log in to SpendCircle with Google using this email address.',
+        'You can now log in to SplitKharcha with Google using this email address.',
         'If this was not you, reset your password and review your active sessions.',
       ]),
     );

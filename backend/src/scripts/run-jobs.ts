@@ -1,5 +1,5 @@
 // One-off run of all background jobs, for an external cron (e.g. a free cron service or CI schedule).
-// Usage: npm run jobs:run -w @spendcircle/backend [-- recurringExpenses securityAlerts weeklySummaries]
+// Usage: npm run jobs:run -w @splitkharcha/backend [-- recurringExpenses securityAlerts weeklySummaries]
 import { type JobName, JOBS, runJob } from '../jobs/scheduler.js';
 import { prisma } from '../lib/prisma.js';
 

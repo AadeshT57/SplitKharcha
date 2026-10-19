@@ -21,7 +21,7 @@ export const googleRouter = Router();
 const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);
-const FLOW_COOKIE = 'sc_oauth';
+const FLOW_COOKIE = 'sk_oauth';
 const FLOW_TTL_MS = 10 * 60 * 1000;
 
 export const googleEnabled = () => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
@@ -228,7 +228,7 @@ googleRouter.get('/callback', limiters.oauth, async (req, res) => {
   res.redirect(303, `${env.APP_URL}${flow.next || '/app'}`);
 });
 
-const PENDING_MFA_COOKIE = 'sc_oauth_mfa';
+const PENDING_MFA_COOKIE = 'sk_oauth_mfa';
 const PENDING_MFA_TTL_MS = 5 * 60 * 1000;
 const pendingMfaSchema = z.object({ userId: z.string(), remember: z.boolean(), next: z.string(), exp: z.number() });
 type PendingMfa = z.infer<typeof pendingMfaSchema>;

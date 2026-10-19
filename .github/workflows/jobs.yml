@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Trigger SpendCircle jobs
+      - name: Trigger SplitKharcha jobs
         env:
           URL: ${{ vars.JOBS_TRIGGER_URL }}
           TOKEN: ${{ secrets.JOBS_TRIGGER_TOKEN }}

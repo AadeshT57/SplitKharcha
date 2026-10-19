@@ -1,4 +1,4 @@
-// SpendCircle data model.
+// SplitKharcha data model.
 // Money is always stored as integers in the minor unit of the group's currency (paise for INR).
 // Columns keep the historical *_paise names. Positive balance = member is owed money.
 

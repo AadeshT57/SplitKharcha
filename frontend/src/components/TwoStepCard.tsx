@@ -15,11 +15,11 @@ const spaced = (secret: string) => secret.replace(/(.{4})/g, '$1 ').trim();
 
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
-  const text = `SpendCircle recovery codes (each works once)\n\n${codes.join('\n')}\n`;
+  const text = `SplitKharcha recovery codes (each works once)\n\n${codes.join('\n')}\n`;
 
   function download() {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'spendcircle-recovery-codes.txt' });
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'splitkharcha-recovery-codes.txt' });
     a.click();
     URL.revokeObjectURL(url);
   }

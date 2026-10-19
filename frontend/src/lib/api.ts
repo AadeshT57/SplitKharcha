@@ -25,7 +25,7 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
 }
 
-const csrfFromCookie = () => readCookie('__Host-sc_csrf') ?? readCookie('sc_csrf');
+const csrfFromCookie = () => readCookie('__Host-sk_csrf') ?? readCookie('sk_csrf');
 
 let csrfPromise: Promise<void> | null = null;
 async function ensureCsrf(force = false): Promise<string | null> {
@@ -79,7 +79,7 @@ async function send<T>(path: string, options: RequestOptions, retried: boolean):
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
-    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach SpendCircle. Check your connection and try again.');
+    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach SplitKharcha. Check your connection and try again.');
   }
 
   if (response.status === 204) return undefined as T;
@@ -101,7 +101,7 @@ async function send<T>(path: string, options: RequestOptions, retried: boolean):
       return send<T>(path, options, true);
     }
     if (response.status === 401 && !path.startsWith('/auth/')) {
-      window.dispatchEvent(new CustomEvent('sc:session-expired'));
+      window.dispatchEvent(new CustomEvent('sk:session-expired'));
     }
     throw apiError;
   }

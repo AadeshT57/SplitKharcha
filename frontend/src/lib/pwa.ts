@@ -1,5 +1,5 @@
 /** Cache that holds the last-seen JSON for offline viewing; must match public/sw.js. */
-const DATA_CACHE = 'sc-data-v1';
+const DATA_CACHE = 'sk-data-v1';
 
 /** Registers the service worker in production builds only (dev uses Vite's module graph). */
 export function registerServiceWorker(): void {

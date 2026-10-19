@@ -152,7 +152,7 @@ export function SettlementForm({
 
   return (
     <form onSubmit={onSubmit} className="stack" noValidate>
-      <Alert tone="info">This records a repayment made outside SpendCircle. No money is moved.</Alert>
+      <Alert tone="info">This records a repayment made outside SplitKharcha. No money is moved.</Alert>
       {error && <Alert>{error}</Alert>}
       <div className="grid-2">
         <Field label="Paid by">

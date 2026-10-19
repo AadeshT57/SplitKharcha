@@ -189,7 +189,7 @@ authRouter.post('/verify-email', limiters.tokenConsume, async (req, res) => {
   if (!verifiedUserId) {
     throw badRequest('INVALID_OR_EXPIRED_TOKEN', 'This verification link is invalid, expired or already used.');
   }
-  res.json({ message: 'Email verified. You can now use SpendCircle.' });
+  res.json({ message: 'Email verified. You can now use SplitKharcha.' });
 });
 
 authRouter.post('/resend-verification', limiters.recoveryByIp, requireAuth, async (req, res) => {

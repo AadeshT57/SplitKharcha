@@ -348,7 +348,7 @@ accountRouter.get('/export', limiters.exports, async (req, res) => {
   await audit({ action: AuditActions.ACCOUNT_DATA_EXPORTED, actorId: userId, targetId: userId, req });
   const date = new Date().toISOString().slice(0, 10);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="spendcircle-data-${date}.json"`);
+  res.setHeader('Content-Disposition', `attachment; filename="splitkharcha-data-${date}.json"`);
   res.send(JSON.stringify(payload, null, 2));
 });
 

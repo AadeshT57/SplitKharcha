@@ -38,7 +38,7 @@ export function GroupReportPage() {
       </div>
       <article className="report">
         <header className="report__header">
-          <p className="report__brand">SpendCircle</p>
+          <p className="report__brand">SplitKharcha</p>
           <h1 className="page-title">{data.group.name}</h1>
           {data.group.description && <p className="page-description">{data.group.description}</p>}
           <p className="caption">

@@ -14,7 +14,7 @@ export function useThemeChoice(): ThemeChoice {
   return useSyncExternalStore(subscribe, getThemeChoice);
 }
 
-const STORAGE_KEY = 'sc-theme';
+const STORAGE_KEY = 'sk-theme';
 const media = () => window.matchMedia('(prefers-color-scheme: dark)');
 
 export function getThemeChoice(): ThemeChoice {

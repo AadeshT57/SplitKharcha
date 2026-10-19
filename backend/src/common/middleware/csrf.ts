@@ -5,7 +5,7 @@ import { forbidden } from '../errors.js';
 
 // Double-submit cookie: the SPA reads this (non-HttpOnly) cookie and echoes it in X-CSRF-Token.
 // A cross-site attacker can neither read the cookie nor set the custom header.
-export const CSRF_COOKIE = isProduction ? '__Host-sc_csrf' : 'sc_csrf';
+export const CSRF_COOKIE = isProduction ? '__Host-sk_csrf' : 'sk_csrf';
 export const CSRF_HEADER = 'x-csrf-token';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

@@ -24,7 +24,7 @@ function slug(name: string): string {
 export async function buildGroupCsv(groupId: string, kind: 'expenses' | 'settlements') {
   const group = await prisma.group.findUniqueOrThrow({ where: { id: groupId }, select: { name: true, currency: true } });
   const date = new Date().toISOString().slice(0, 10);
-  const fileName = `spendcircle-${slug(group.name)}-${kind}-${date}.csv`;
+  const fileName = `splitkharcha-${slug(group.name)}-${kind}-${date}.csv`;
   const money = (minor: number) => minorToDecimal(minor, group.currency);
 
   if (kind === 'settlements') {

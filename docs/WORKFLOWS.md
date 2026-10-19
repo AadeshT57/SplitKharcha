@@ -1,6 +1,6 @@
-# SpendCircle: roles, workflows and tasks
+# SplitKharcha: roles, workflows and tasks
 
-SpendCircle has two application roles with deliberately different powers.
+SplitKharcha has two application roles with deliberately different powers.
 
 - **Customers** do all the money work: groups, expenses, repayments and balances.
 - **Admins** run the platform (accounts, security, audit logs, alerts and settings). By default they **cannot** see anyone's expenses or balances.
@@ -71,7 +71,7 @@ flowchart TD
 ### 4. Settle up
 - **Balances tab:** shows each person's net position (positive means they are owed) and the smallest set of repayments that settles everyone.
 - **Pay via UPI** (INR groups, when the payee has added a UPI ID): opens your UPI app with the payee, amount and note filled in.
-  - SpendCircle never handles the money.
+  - SplitKharcha never handles the money.
   - After paying, press **Record** and add the **UPI transaction ID** (UTR) from your UPI app.
 - **Remind:** someone who is owed money can email a member who owes them.
   - At most once per person per group every 24 hours.
@@ -122,7 +122,7 @@ flowchart TD
   - You get **10 recovery codes**, shown once. Copy or download them. Each one logs you in once if your phone is lost; you're emailed whenever one is used.
   - From then on, logging in (including with Google) also asks for a code. Choose **Use a recovery code** if you can't use the app.
   - You can create a new set of recovery codes, or turn two-step verification off, with a current code.
-- **Install the app:** SpendCircle can be installed to your home screen. Offline, it shows the dashboard, groups, balances and expenses you last viewed. Changes need a connection.
+- **Install the app:** SplitKharcha can be installed to your home screen. Offline, it shows the dashboard, groups, balances and expenses you last viewed. Changes need a connection.
   - The offline copy is wiped when you log out or your session ends.
 
 ### What Owners can do in a group
@@ -241,7 +241,7 @@ The API runs three jobs in-process when `JOBS_ENABLED=true` (the default). Each 
 | Security alerts | 5 minutes | Evaluates the rules above and emails admins about new alerts |
 | Weekly summary | 1 hour | Emails opted-in customers whose last summary was at least 7 days ago |
 
-To run them once by hand, use `npm run jobs:run -w @spendcircle/backend` in development or `npm run jobs:run:prod -w @spendcircle/backend` after building.
+To run them once by hand, use `npm run jobs:run -w @splitkharcha/backend` in development or `npm run jobs:run:prod -w @splitkharcha/backend` after building.
 
 On hosts that sleep when idle, set `JOBS_TRIGGER_TOKEN` and let an external cron call `POST /api/internal/jobs/run` with `Authorization: Bearer <token>`. The included GitHub Actions workflow (`.github/workflows/jobs.yml`) does this every 15 minutes once the `JOBS_TRIGGER_URL` variable and `JOBS_TRIGGER_TOKEN` secret are set in the repository.
 

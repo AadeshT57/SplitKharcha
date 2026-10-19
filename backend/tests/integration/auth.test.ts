@@ -154,7 +154,7 @@ describe('login and sessions', () => {
     const user = await createCustomer('Cookie');
     const client = await new Client().init();
     const res = await client.post('/api/v1/auth/login', { email: user.email, password: PASSWORD });
-    const cookie = (res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sc_session='))!;
+    const cookie = (res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sk_session='))!;
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Lax/i);
     const raw = cookie.split(';')[0]!.split('=')[1]!;
@@ -163,7 +163,7 @@ describe('login and sessions', () => {
 
   it('issues a browser-session cookie unless "keep me signed in" is chosen', async () => {
     const user = await createCustomer('Remember');
-    const sessionCookie = (res: request.Response) => (res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sc_session='))!;
+    const sessionCookie = (res: request.Response) => (res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sk_session='))!;
 
     const brief = await new Client().init();
     const briefCookie = sessionCookie(await brief.post('/api/v1/auth/login', { email: user.email, password: PASSWORD }).expect(200));
@@ -194,7 +194,7 @@ describe('login and sessions', () => {
   it('logout revokes the server-side session, not just the cookie', async () => {
     const user = await createCustomer('Logout');
     const login = await user.client.post('/api/v1/auth/login', { email: user.email, password: PASSWORD });
-    const cookie = (login.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sc_session='))!.split(';')[0]!;
+    const cookie = (login.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sk_session='))!.split(';')[0]!;
     await user.client.post('/api/v1/auth/logout').expect(204);
     // Replaying the old cookie must fail.
     await request(app).get('/api/v1/auth/me').set('Cookie', cookie).expect(401);

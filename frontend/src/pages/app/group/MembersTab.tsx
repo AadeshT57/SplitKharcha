@@ -149,7 +149,7 @@ function AddMemberCard({ groupId, onAdded }: { groupId: string; onAdded: () => v
 
   return (
     <Card className="stack">
-      <SectionTitle subtitle="For people who already have a verified SpendCircle account.">Add by email</SectionTitle>
+      <SectionTitle subtitle="For people who already have a verified SplitKharcha account.">Add by email</SectionTitle>
       <form onSubmit={onSubmit} className="inline-form" noValidate>
         <label htmlFor="add-member-email" className="sr-only">
           Email address

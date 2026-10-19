@@ -46,7 +46,7 @@ const SECURITY: Array<{ icon: LucideIcon; title: string; body: string }> = [
   { icon: LockKeyhole, title: 'Private groups', body: 'Only members can see a group, and the server checks it on every request.' },
   { icon: KeyRound, title: 'Strong sign-in', body: 'Argon2id password hashing, revocable sessions and alerts for unusual activity.' },
   { icon: BadgeCheck, title: 'Audited admin access', body: 'Administrators can’t browse your finances without a recorded, specific reason.' },
-  { icon: Landmark, title: 'No bank access', body: 'SpendCircle is a ledger. It never holds or moves your money.' },
+  { icon: Landmark, title: 'No bank access', body: 'SplitKharcha is a ledger. It never holds or moves your money.' },
 ];
 
 const BALANCES = [
@@ -75,7 +75,7 @@ export function LandingPage() {
               Split the bill, <span className="lp-highlight">not the friendship.</span>
             </h1>
             <p className="lp-hero__lead">
-              Create a group for a trip, a flat or a dinner. Add expenses as they happen and SpendCircle works out each person’s share — and the
+              Create a group for a trip, a flat or a dinner. Add expenses as they happen and SplitKharcha works out each person’s share — and the
               simplest way to settle up.
             </p>
             <div className="lp-hero__actions">
@@ -123,7 +123,7 @@ export function LandingPage() {
         <div className="lp-section__head">
           <p className="lp-eyebrow">Features</p>
           <h2 className="lp-section__title">Everything a shared wallet needs</h2>
-          <p className="lp-section__lead">From weekend trips to long-term flatmates, SpendCircle keeps the ledger straight so nobody has to.</p>
+          <p className="lp-section__lead">From weekend trips to long-term flatmates, SplitKharcha keeps the ledger straight so nobody has to.</p>
         </div>
         <div className="lp-features">
           {FEATURES.map(({ icon: Icon, title, body }) => (
@@ -166,7 +166,7 @@ export function LandingPage() {
               <ShieldCheck size={24} />
             </span>
             <h2 className="lp-section__title">Private by design</h2>
-            <p>Money between friends is personal. SpendCircle is built so that only the people in a group ever see it.</p>
+            <p>Money between friends is personal. SplitKharcha is built so that only the people in a group ever see it.</p>
           </div>
           <div className="lp-security__grid">
             {SECURITY.map(({ icon: Icon, title, body }) => (
@@ -186,7 +186,7 @@ export function LandingPage() {
         <div className="lp-cta">
           <div>
             <h2 className="lp-cta__title">Start your first group in under a minute.</h2>
-            <p>Invite your friends, add the first expense, and let SpendCircle do the maths.</p>
+            <p>Invite your friends, add the first expense, and let SplitKharcha do the maths.</p>
           </div>
           <Link to={canRegister ? '/register' : '/login'} className="btn btn--large lp-cta__btn">
             {canRegister ? 'Create your free account' : 'Log in'}
@@ -202,17 +202,17 @@ export function LandingPage() {
 function AppPreview() {
   const max = Math.max(...BALANCES.map((b) => Math.abs(b.amount)));
   return (
-    <div className="lp-preview" aria-label="Preview of a SpendCircle group" role="img">
+    <div className="lp-preview" aria-label="Preview of a SplitKharcha group" role="img">
       <div className="lp-preview__window">
         <div className="lp-preview__chrome" aria-hidden="true">
           <span />
           <span />
           <span />
-          <p>spendcircle.app/app/groups</p>
+          <p>splitkharcha.com/app/groups</p>
         </div>
         <div className="lp-preview__header">
-          <span className="logo__mark">SC</span>
-          <strong>SpendCircle</strong>
+          <span className="logo__mark">SK</span>
+          <strong>SplitKharcha</strong>
           <span className="avatar lp-preview__avatar">AS</span>
         </div>
         <div className="lp-preview__body">

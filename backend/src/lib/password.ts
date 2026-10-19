@@ -21,7 +21,7 @@ export async function verifyPassword(hash: string | null, password: string): Pro
 
 /** Spend comparable time when the account does not exist, to blunt user enumeration via timing. */
 export async function verifyAgainstDummy(password: string): Promise<false> {
-  dummyHashPromise ??= argon2.hash('spendcircle-dummy-password', options);
+  dummyHashPromise ??= argon2.hash('splitkharcha-dummy-password', options);
   await verifyPassword(await dummyHashPromise, password);
   return false;
 }

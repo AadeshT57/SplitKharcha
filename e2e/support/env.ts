@@ -11,7 +11,7 @@ export const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
 /**
  * E2E_DATABASE_URL wins; otherwise reuse the credentials from backend/.env.test with the
- * database renamed to spendcircle_e2e. The run wipes this database on every start.
+ * database renamed to splitkharcha_e2e. The run wipes this database on every start.
  */
 export function e2eDatabaseUrl(): string {
   let url = process.env['E2E_DATABASE_URL'];
@@ -20,7 +20,7 @@ export function e2eDatabaseUrl(): string {
     const line = existsSync(envTest) ? readFileSync(envTest, 'utf8').split(/\r?\n/).find((l) => l.startsWith('DATABASE_URL=')) : undefined;
     if (!line) throw new Error('Set E2E_DATABASE_URL (or create backend/.env.test) so the E2E run knows which Postgres to use.');
     const parsed = new URL(line.slice('DATABASE_URL='.length).trim());
-    parsed.pathname = '/spendcircle_e2e';
+    parsed.pathname = '/splitkharcha_e2e';
     url = parsed.toString();
   }
   const name = new URL(url).pathname.slice(1);

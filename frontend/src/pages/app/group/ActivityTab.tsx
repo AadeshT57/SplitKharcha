@@ -6,7 +6,7 @@ import type { ActivityEvent, GroupDetail, Pagination } from '../../../lib/types'
 import { useApi } from '../../../lib/useApi';
 
 function describe(e: ActivityEvent, groupId: string, currentUserId: string): ReactNode {
-  const who = e.actor ? (e.actor.id === currentUserId ? 'You' : e.actor.name) : 'SpendCircle';
+  const who = e.actor ? (e.actor.id === currentUserId ? 'You' : e.actor.name) : 'SplitKharcha';
   const target = e.target ? (e.target.id === currentUserId ? 'you' : e.target.name) : 'someone';
   const expense = e.expense ? (
     <>
@@ -71,7 +71,7 @@ function describe(e: ActivityEvent, groupId: string, currentUserId: string): Rea
     case 'RECURRING_UPDATED':
       return <>{who} changed a repeating expense</>;
     case 'RECURRING_PAUSED':
-      return <>{e.actor ? `${who} paused` : 'SpendCircle paused'} a repeating expense</>;
+      return <>{e.actor ? `${who} paused` : 'SplitKharcha paused'} a repeating expense</>;
     case 'RECURRING_DELETED':
       return <>{who} stopped a repeating expense</>;
     case 'REMINDER_SENT':

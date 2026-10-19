@@ -122,7 +122,7 @@ function PreferencesCard({ prefs, onSaved }: { prefs: Preferences; onSaved: () =
 
   return (
     <Card className="stack">
-      <SectionTitle subtitle="Emails SpendCircle sends you, and how friends can pay you back.">Preferences</SectionTitle>
+      <SectionTitle subtitle="Emails SplitKharcha sends you, and how friends can pay you back.">Preferences</SectionTitle>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       <label className="row">
         <input type="checkbox" className="checkbox" checked={toggles.emailReminders} disabled={saving} onChange={(e) => void save({ emailReminders: e.target.checked })} />
@@ -245,7 +245,7 @@ function DataCard({ hasPassword }: { hasPassword: boolean }) {
 
   return (
     <Card className="stack">
-      <SectionTitle subtitle="Download everything SpendCircle stores about you, or delete your account.">Your data</SectionTitle>
+      <SectionTitle subtitle="Download everything SplitKharcha stores about you, or delete your account.">Your data</SectionTitle>
       <div>
         <a className="btn btn--secondary" href={apiUrl('/account/export')} download>
           <Download size={16} aria-hidden="true" />

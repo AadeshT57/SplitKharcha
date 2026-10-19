@@ -1,12 +1,12 @@
-/* SpendCircle service worker: offline app shell + last-seen balances.
+/* SplitKharcha service worker: offline app shell + last-seen balances.
  *
  * Only read-only customer JSON on an explicit allowlist is cached, and only after a
  * successful network response. Auth flows, admin endpoints, receipts and every
  * non-GET request always go to the network. The data cache is wiped on logout
  * (CLEAR_DATA message from the page) so the next person on the device sees nothing.
  */
-const SHELL_CACHE = 'sc-shell-v1';
-const DATA_CACHE = 'sc-data-v1';
+const SHELL_CACHE = 'sk-shell-v1';
+const DATA_CACHE = 'sk-data-v1';
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/theme-init.js'];
 
 const API_PREFIX = '/api/v1';

@@ -9,14 +9,14 @@ import type { SettlementPrefill } from './SettlementForm';
 /** What is still left to pay once repayments awaiting confirmation arrive. */
 const remainingOf = (t: SuggestedTransfer) => Math.max(0, t.amountPaise - t.pendingPaise);
 
-/** NPCI UPI deep link. Opens the payer's UPI app with the amount filled in; nothing is charged by SpendCircle. */
+/** NPCI UPI deep link. Opens the payer's UPI app with the amount filled in; nothing is charged by SplitKharcha. */
 function upiLink(t: SuggestedTransfer, groupName: string): string {
   const params = new URLSearchParams({
     pa: t.toUpiId ?? '',
     pn: t.toName,
     am: amountToInput(remainingOf(t), 'INR'),
     cu: 'INR',
-    tn: `SpendCircle: ${groupName}`.slice(0, 50),
+    tn: `SplitKharcha: ${groupName}`.slice(0, 50),
   });
   return `upi://pay?${params.toString()}`;
 }
@@ -215,7 +215,7 @@ export function BalancesTab({
           </div>
         )}
         <p className="text-xs muted divider-top">
-          SpendCircle never moves money. After paying by cash, UPI or bank transfer, press <strong>Record</strong>. Balances update once the
+          SplitKharcha never moves money. After paying by cash, UPI or bank transfer, press <strong>Record</strong>. Balances update once the
           person you paid confirms they received it.
         </p>
       </Card>

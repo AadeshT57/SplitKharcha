@@ -6,7 +6,7 @@ import { prisma } from './lib/prisma.js';
 
 const app = createApp();
 const server = app.listen(env.PORT, () => {
-  logger.info({ port: env.PORT, env: env.NODE_ENV, settingsFrom: loadedEnvFiles }, 'SpendCircle API listening');
+  logger.info({ port: env.PORT, env: env.NODE_ENV, settingsFrom: loadedEnvFiles }, 'SplitKharcha API listening');
 });
 const stopScheduler = env.JOBS_ENABLED ? startScheduler() : () => undefined;
 

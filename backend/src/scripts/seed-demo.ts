@@ -12,11 +12,11 @@ import { type ExpenseBody, resolveExpense } from '../modules/expenses/expense.se
 import type { SplitInput } from '../modules/finance/splits.js';
 import { runRecurringExpenses } from '../modules/recurring/recurring.service.js';
 
-export const DEMO_PASSWORD = 'SpendCircle2026';
+export const DEMO_PASSWORD = 'SplitKharcha2026';
 
 async function main() {
   if (env.NODE_ENV === 'production') throw new Error('Refusing to seed demo data in production.');
-  if (await prisma.user.findUnique({ where: { email: 'asha@demo.spendcircle.app' } })) {
+  if (await prisma.user.findUnique({ where: { email: 'asha@demo.splitkharcha.com' } })) {
     console.log('Demo data already present. Nothing to do.');
     return;
   }
@@ -28,7 +28,7 @@ async function main() {
 
   await prisma.user.create({
     data: {
-      email: 'admin@demo.spendcircle.app',
+      email: 'admin@demo.splitkharcha.com',
       name: 'Platform Admin',
       passwordHash,
       role: 'ADMIN',
@@ -45,11 +45,11 @@ async function main() {
       select: { id: true },
     });
 
-  const asha = await customer('asha@demo.spendcircle.app', 'Asha Verma');
-  const rohan = await customer('rohan@demo.spendcircle.app', 'Rohan Iyer');
-  const meera = await customer('meera@demo.spendcircle.app', 'Meera Shah');
-  const kabir = await customer('kabir@demo.spendcircle.app', 'Kabir Khan');
-  const vikram = await customer('vikram@demo.spendcircle.app', 'Vikram Rao');
+  const asha = await customer('asha@demo.splitkharcha.com', 'Asha Verma');
+  const rohan = await customer('rohan@demo.splitkharcha.com', 'Rohan Iyer');
+  const meera = await customer('meera@demo.splitkharcha.com', 'Meera Shah');
+  const kabir = await customer('kabir@demo.splitkharcha.com', 'Kabir Khan');
+  const vikram = await customer('vikram@demo.splitkharcha.com', 'Vikram Rao');
 
   await prisma.user.update({ where: { id: asha.id }, data: { upiId: 'asha.verma@okdemo' } });
   await prisma.user.update({ where: { id: vikram.id }, data: { upiId: 'vikram@okdemo' } });
@@ -212,11 +212,11 @@ async function main() {
   const generated = await runRecurringExpenses({ ruleId: rent.id });
 
   console.log('\nDemo data created. All demo accounts use the password:', DEMO_PASSWORD);
-  console.log('  Customers: asha@, rohan@, meera@, kabir@, vikram@demo.spendcircle.app');
+  console.log('  Customers: asha@, rohan@, meera@, kabir@, vikram@demo.splitkharcha.com');
   console.log(`  Groups   : Goa Trip, Flat 4B, NYC Conference (USD), Apartment 12 (monthly rent, ${generated.expensesCreated} generated)`);
-  console.log('  Admin    : admin@demo.spendcircle.app (MFA required)');
+  console.log('  Admin    : admin@demo.splitkharcha.com (MFA required)');
   console.log('  Admin TOTP secret:', secret);
-  console.log('  Admin TOTP URI   :', otpauthUri(secret, 'admin@demo.spendcircle.app'));
+  console.log('  Admin TOTP URI   :', otpauthUri(secret, 'admin@demo.splitkharcha.com'));
   console.log('  Tip: `npm run totp -- <secret>` prints the current code for local testing.\n');
 }
 

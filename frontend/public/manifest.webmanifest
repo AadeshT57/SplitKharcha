@@ -1,6 +1,6 @@
 {
-  "name": "SpendCircle",
-  "short_name": "SpendCircle",
+  "name": "SplitKharcha",
+  "short_name": "SplitKharcha",
   "description": "Split shared expenses with your group and see who owes whom.",
   "start_url": "/app/dashboard",
   "scope": "/",

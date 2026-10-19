@@ -2,8 +2,8 @@ import { createHmac } from 'node:crypto';
 import { type Page, expect } from '@playwright/test';
 import { ADMIN_TOTP_SECRET } from './env';
 
-export const DEMO_PASSWORD = 'SpendCircle2026';
-export const demoEmail = (name: string) => `${name}@demo.spendcircle.app`;
+export const DEMO_PASSWORD = 'SplitKharcha2026';
+export const demoEmail = (name: string) => `${name}@demo.splitkharcha.com`;
 
 function base32Decode(input: string): Buffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

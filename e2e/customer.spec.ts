@@ -111,7 +111,7 @@ test('a customer can export their data and turn off email reminders', async ({ p
   const exported = await page.request.get('/api/v1/account/export');
   expect(exported.status()).toBe(200);
   const body = await exported.text();
-  expect(body).toContain('vikram@demo.spendcircle.app');
+  expect(body).toContain('vikram@demo.splitkharcha.com');
   expect(body).not.toMatch(/passwordHash|tokenHash|mfaSecret/i);
 
   await page.goto('/app/profile');

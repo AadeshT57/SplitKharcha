@@ -48,8 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void clearOfflineData();
       setState({ status: 'anonymous' });
     };
-    window.addEventListener('sc:session-expired', onExpired);
-    return () => window.removeEventListener('sc:session-expired', onExpired);
+    window.addEventListener('sk:session-expired', onExpired);
+    return () => window.removeEventListener('sk:session-expired', onExpired);
   }, []);
 
   const login = useCallback(async (input: LoginInput) => {

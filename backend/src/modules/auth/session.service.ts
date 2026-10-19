@@ -5,7 +5,7 @@ import { generateToken, hashToken } from '../../lib/crypto.js';
 import { prisma, type Tx } from '../../lib/prisma.js';
 
 // The __Host- prefix forces Secure, Path=/ and no Domain, so subdomains cannot plant or read it.
-export const SESSION_COOKIE = isProduction ? '__Host-sc_session' : 'sc_session';
+export const SESSION_COOKIE = isProduction ? '__Host-sk_session' : 'sk_session';
 
 const ABSOLUTE_TTL_MS = env.SESSION_ABSOLUTE_TTL_HOURS * 60 * 60 * 1000;
 const IDLE_TIMEOUT_MS = env.SESSION_IDLE_TIMEOUT_MINUTES * 60 * 1000;

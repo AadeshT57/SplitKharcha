@@ -8,9 +8,9 @@ export function Logo({ to = '/' }: { to?: string }) {
   return (
     <Link to={to} className="logo">
       <span aria-hidden="true" className="logo__mark">
-        SC
+        SK
       </span>
-      <span className="logo__text">SpendCircle</span>
+      <span className="logo__text">SplitKharcha</span>
     </Link>
   );
 }
@@ -28,7 +28,7 @@ export type NavSection = { title: string; items: NavItem[] };
 export type AccountLink = { to: string; label: string; icon: LucideIcon };
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
-const COLLAPSED_KEY = 'sc-sidebar-collapsed';
+const COLLAPSED_KEY = 'sk-sidebar-collapsed';
 
 function useIsDesktop() {
   const [desktop, setDesktop] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
@@ -172,7 +172,7 @@ export function PortalShell({
             </div>
           ))}
         </nav>
-        <p className="portal-sidebar__footer">© SpendCircle</p>
+        <p className="portal-sidebar__footer">© SplitKharcha</p>
       </aside>
 
       {drawerOpen && <div className="portal-backdrop" onClick={() => setDrawerPath(null)} aria-hidden="true" />}

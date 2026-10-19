@@ -345,7 +345,7 @@ groupsRouter.post(
 
     const user = await prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true, role: true, status: true } });
     if (!user || user.role !== 'CUSTOMER' || user.status !== 'ACTIVE') {
-      throw badRequest('USER_NOT_AVAILABLE', 'No active SpendCircle account matches that email. Share an invite link instead.');
+      throw badRequest('USER_NOT_AVAILABLE', 'No active SplitKharcha account matches that email. Share an invite link instead.');
     }
 
     const existing = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId, userId: user.id } } });

@@ -1,8 +1,8 @@
-# SpendCircle
+# SplitKharcha
 
 Split group expenses, see who owes whom, and record repayments, without a spreadsheet.
 
-SpendCircle **records** who paid whom. It never moves money between bank accounts.
+SplitKharcha **records** who paid whom. It never moves money between bank accounts.
 
 ## Features
 
@@ -46,7 +46,7 @@ For a step-by-step guide to what each role does, see **[docs/WORKFLOWS.md](docs/
 | CI | GitHub Actions (lint, typecheck, test, build, dependency audit, end-to-end) |
 
 ```
-SpendCircle/
+SplitKharcha/
   .github/workflows/ci.yml
   backend/
     prisma/                 schema + SQL migrations
@@ -79,8 +79,8 @@ SpendCircle/
 1. Create two databases, one for development and one for tests. The test database name **must end in `_test`**; the test runner refuses anything else.
 
    ```sql
-   CREATE DATABASE spendcircle_dev;
-   CREATE DATABASE spendcircle_test;
+   CREATE DATABASE splitkharcha_dev;
+   CREATE DATABASE splitkharcha_test;
    ```
 
 2. Configure the backend:
@@ -127,7 +127,7 @@ In development, emails (verification, password reset, reminders, summaries) are 
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `JOBS_ENABLED` | `true` | Runs repeating expenses (every 15 min), security alerts (every 5 min) and weekly summaries (hourly) inside the API process. Run them once with `npm run jobs:run -w @spendcircle/backend`. |
+| `JOBS_ENABLED` | `true` | Runs repeating expenses (every 15 min), security alerts (every 5 min) and weekly summaries (hourly) inside the API process. Run them once with `npm run jobs:run -w @splitkharcha/backend`. |
 | `JOBS_TRIGGER_TOKEN` | blank | Enables `POST /api/internal/jobs/run` with `Authorization: Bearer <token>` (32+ characters), so an external cron can run the jobs on hosts that sleep. See "Background jobs on free hosts" below. |
 | `FX_RATES_URL` | ExchangeRate-API open feed | Source of the live rates that pre-fill foreign-currency expenses. Rates are cached for 6 hours; if the feed is down, people type the rate themselves. |
 | `APP_TIMEZONE` | `Asia/Kolkata` | Decides what "today" means for repeating expenses. |
@@ -137,14 +137,14 @@ The installable app (service worker) is registered only in production builds; `n
 
 ### Demo accounts
 
-`npm run db:seed` creates (password `SpendCircle2026` for all):
+`npm run db:seed` creates (password `SplitKharcha2026` for all):
 
 | Account | Notes |
 | --- | --- |
-| `asha@demo.spendcircle.app` | Owner of **Goa Trip** (every split type, including itemised and shares, plus a repayment) and **Apartment 12** (monthly repeating rent). Has a UPI ID, so Rohan sees "Pay via UPI". |
-| `rohan@`, `meera@`, `kabir@demo.spendcircle.app` | Members of Goa Trip. Kabir owns **NYC Conference** (a USD group with a euro expense), with Meera as a member. |
-| `vikram@demo.spendcircle.app` | Only in **Flat 4B**, which is useful for checking that he cannot see Goa Trip |
-| `admin@demo.spendcircle.app` | Administrator. The seed prints a TOTP secret; add it to an authenticator app, or run `npm run totp -w @spendcircle/backend -- <secret>` for the current code |
+| `asha@demo.splitkharcha.com` | Owner of **Goa Trip** (every split type, including itemised and shares, plus a repayment) and **Apartment 12** (monthly repeating rent). Has a UPI ID, so Rohan sees "Pay via UPI". |
+| `rohan@`, `meera@`, `kabir@demo.splitkharcha.com` | Members of Goa Trip. Kabir owns **NYC Conference** (a USD group with a euro expense), with Meera as a member. |
+| `vikram@demo.splitkharcha.com` | Only in **Flat 4B**, which is useful for checking that he cannot see Goa Trip |
+| `admin@demo.splitkharcha.com` | Administrator. The seed prints a TOTP secret; add it to an authenticator app, or run `npm run totp -w @splitkharcha/backend -- <secret>` for the current code |
 
 The seed refuses to run when `NODE_ENV=production`.
 
@@ -165,7 +165,7 @@ npm run bootstrap:admin -- --email ops@example.com --name "Ops Admin"
 Remove-Item Env:BOOTSTRAP_ADMIN_PASSWORD
 ```
 
-The password comes from an environment variable so it never appears in shell history or process arguments. The TOTP secret and 10 recovery codes are printed **once**; add the secret to an authenticator app straight away and store the codes offline. Admins can create a fresh set of recovery codes later under **Sessions & security**. In production, run `npm run bootstrap:admin:prod -w @spendcircle/backend -- ...` after building.
+The password comes from an environment variable so it never appears in shell history or process arguments. The TOTP secret and 10 recovery codes are printed **once**; add the secret to an authenticator app straight away and store the codes offline. Admins can create a fresh set of recovery codes later under **Sessions & security**. In production, run `npm run bootstrap:admin:prod -w @splitkharcha/backend -- ...` after building.
 
 ### Sessions and authentication
 - Session tokens are 256-bit random values sent in an `HttpOnly`, `SameSite` cookie (`Secure` with a `__Host-` prefix in production). The database stores only their SHA-256 hash.
@@ -217,45 +217,36 @@ npx playwright install chromium   # first time only
 npm run test:e2e
 ```
 
-The run starts its own API on port 3101 and UI on port 5174, so it doesn't clash with `npm run dev`. Before starting, it migrates the E2E database, **empties every table in it**, and loads the demo seed. The database is `E2E_DATABASE_URL` if set; otherwise it uses the credentials from `backend/.env.test` with the database name `spendcircle_e2e`. The launcher refuses any database whose name doesn't end in `_e2e`. Rate limits, background jobs, email and Google sign-in are switched off for the run, and the seeded admin gets a fixed, E2E-only TOTP secret.
+The run starts its own API on port 3101 and UI on port 5174, so it doesn't clash with `npm run dev`. Before starting, it migrates the E2E database, **empties every table in it**, and loads the demo seed. The database is `E2E_DATABASE_URL` if set; otherwise it uses the credentials from `backend/.env.test` with the database name `splitkharcha_e2e`. The launcher refuses any database whose name doesn't end in `_e2e`. Rate limits, background jobs, email and Google sign-in are switched off for the run, and the seeded admin gets a fixed, E2E-only TOTP secret.
 
 The specs cover: registration without a role choice, generic login errors, keeping customers out of the admin portal and its API, admin MFA login and alerts, logout, adding expenses, itemised expenses, comments, receipts, UPI links, foreign currency, repeating expenses, CSV and report export, dark mode, data export and preferences, the duplicate-repayment warning, confirming a pending cash repayment, and turning on two-step verification then logging in with a recovery code.
 
 ## Deploying on free tiers
 
-A setup that costs ₹0:
+The full step-by-step guide (Neon, Render, Brevo, Google sign-in, first admin, jobs, custom domain) is in `docs/SplitKharcha-Deployment-Guide.docx`. In short:
 
 | Piece | Option |
 | --- | --- |
-| PostgreSQL | [Neon](https://neon.tech) or [Supabase](https://supabase.com) free tier |
-| API | [Render](https://render.com) free web service (Node) |
-| Frontend | [Vercel](https://vercel.com), [Netlify](https://netlify.com) or Cloudflare Pages |
-| Email | Any SMTP provider with a free tier (e.g. Brevo, Resend) |
+| PostgreSQL | [Neon](https://neon.tech), Singapore region |
+| API | [Render](https://render.com) Web Service (Node), Singapore region |
+| Frontend | Render Static Site (a root `vercel.json` is included if you prefer Vercel) |
+| Email | [Brevo](https://www.brevo.com) SMTP |
 
-**Serve the API through the frontend's domain** with a rewrite, so session cookies stay first-party (`SameSite=Lax`, `__Host-` prefix). For example, `frontend/vercel.json`:
+**The frontend and the API must share one origin.** The frontend reads the CSRF cookie itself and the session cookies use the `__Host-` prefix, so the static site must rewrite `/api/*` to the API (then `/*` to `/index.html`). Calling the API on a different host does not work.
 
-```json
-{
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "https://<your-api>.onrender.com/api/:path*" },
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
-}
-```
-
-**Backend** (Render): build command `npm ci && npm run build -w @spendcircle/backend`, start command `npm run db:migrate:deploy -w @spendcircle/backend && npm start -w @spendcircle/backend`. Set these environment variables in the host's dashboard, never in Git:
+**Backend** (Render): build command `npm ci --include=dev && npm run build -w @splitkharcha/backend && npm run db:migrate:deploy -w @splitkharcha/backend`, start command `npm run start -w @splitkharcha/backend`, health check `/api/health/ready`. `--include=dev` is needed because `NODE_ENV=production` makes `npm ci` skip the TypeScript and Prisma tools. Set these environment variables in the host's dashboard, never in Git:
 
 - `NODE_ENV=production`
 - `APP_URL=https://<your-frontend-domain>` (HTTPS is required)
 - `CORS_ORIGINS=https://<your-frontend-domain>`
-- `DATABASE_URL` (use the provider's pooled connection string with `sslmode=require`)
+- `DATABASE_URL` (the provider's direct, non-pooled connection string with `sslmode=require`, so migrations work)
 - `MFA_ENCRYPTION_KEY` (a new 64-hex key; never reuse the development one)
 - `TRUST_PROXY` (the number of proxies in front of the API, so rate limits see real client IPs; check the IPs recorded in the audit log after deploying)
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
 
 The server refuses to start in production without SMTP or an HTTPS `APP_URL`, or with admin MFA disabled.
 
-**Frontend:** build `npm run build -w @spendcircle/frontend` and publish `frontend/dist`. Leave `VITE_API_BASE_URL` unset when using the rewrite.
+**Frontend:** build `npm ci --include=dev && npm run build -w @splitkharcha/frontend` and publish `frontend/dist`. Leave `VITE_API_BASE_URL` unset when using the rewrite.
 
 Then run the admin bootstrap once against the production database.
 
@@ -264,7 +255,7 @@ Then run the admin bootstrap once against the production database.
 Free hosts that sleep also pause the in-process scheduler. To keep repeating expenses, alerts and summaries on time:
 
 1. Set `JOBS_TRIGGER_TOKEN` on the API (a random string of at least 32 characters).
-2. In the GitHub repository, add a **secret** `JOBS_TRIGGER_TOKEN` with the same value and a **variable** `JOBS_TRIGGER_URL` set to `https://<your-frontend-domain>/api/internal/jobs/run`.
+2. In the GitHub repository, add a **secret** `JOBS_TRIGGER_TOKEN` with the same value and a **variable** `JOBS_TRIGGER_URL` set to `https://<your-api>.onrender.com/api/internal/jobs/run`.
 
 `.github/workflows/jobs.yml` then calls the endpoint every 15 minutes, retrying while the host wakes up. Jobs are idempotent and never overlap, so running them from both the scheduler and the cron is safe. Without the token, the endpoint returns 404.
 
@@ -273,7 +264,7 @@ Free hosts that sleep also pause the in-process scheduler. To keep repeating exp
 - Rate limits are stored in memory, so they're per instance. Use a shared store (e.g. Redis) if you run more than one API instance.
 - Live exchange rates come from a free daily feed and only pre-fill the rate; the stored rate is whatever the person saves. Balances are never mixed across currencies.
 - Receipts are stored in PostgreSQL (5 MB each, 5 per expense). Move them to object storage if volume grows.
-- SpendCircle has no payment gateway: UPI links open the payer's app, and a repayment is confirmed by the recipient, not by the bank.
+- SplitKharcha has no payment gateway: UPI links open the payer's app, and a repayment is confirmed by the recipient, not by the bank.
 - Google sign-in is covered by integration tests against a stubbed Google endpoint; check it once with your real OAuth client after deploying.
 - Free-tier hosts may sleep when idle, so the first request after a pause can be slow.
 

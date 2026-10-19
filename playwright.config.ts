@@ -29,7 +29,7 @@ export default defineConfig({
       env: backendEnv(),
     },
     {
-      command: `npm run dev -w @spendcircle/frontend -- --port ${FRONTEND_PORT} --strictPort`,
+      command: `npm run dev -w @splitkharcha/frontend -- --port ${FRONTEND_PORT} --strictPort`,
       url: FRONTEND_URL,
       timeout: 120_000,
       reuseExistingServer: !isCI,

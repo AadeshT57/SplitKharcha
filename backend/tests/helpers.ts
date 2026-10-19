@@ -59,7 +59,7 @@ export class Client {
   private currentCsrf(): string | null {
     const jar = (this.agent as unknown as { jar: { getCookies: (info: unknown) => Array<{ name: string; value: string }> } }).jar;
     const all = jar.getCookies(CookieAccessInfo.All);
-    return all.find((c) => c.name === 'sc_csrf')?.value ?? this.csrf;
+    return all.find((c) => c.name === 'sk_csrf')?.value ?? this.csrf;
   }
 
   private withCsrf(test: Test): Test {

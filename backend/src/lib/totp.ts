@@ -73,7 +73,7 @@ export function verifyTotp(secret: string, code: string, nowMs = Date.now()): nu
   return null;
 }
 
-export function otpauthUri(secret: string, accountEmail: string, issuer = 'SpendCircle'): string {
+export function otpauthUri(secret: string, accountEmail: string, issuer = 'SplitKharcha'): string {
   const label = encodeURIComponent(`${issuer}:${accountEmail}`);
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=${DIGITS}&period=${STEP_SECONDS}`;
 }
