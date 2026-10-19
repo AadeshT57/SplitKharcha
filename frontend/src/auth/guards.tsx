@@ -15,6 +15,7 @@ export function RequireRole({ role, children }: { role: AppRole; children: React
 
   if (state.status === 'loading') return <FullPageSpinner />;
   if (state.status === 'anonymous') {
+    if (state.signedOutTo) return <Navigate to={state.signedOutTo} replace />;
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?next=${next}`} replace />;
   }

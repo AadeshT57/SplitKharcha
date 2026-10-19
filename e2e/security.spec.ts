@@ -58,7 +58,7 @@ test('a customer turns on two-step verification and can log in with a recovery c
 
   await page.locator('.user-menu__trigger').click();
   await page.getByRole('button', { name: 'Log out' }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page).toHaveURL(/\/login$/);
 
   await page.getByLabel('Email').fill(demoEmail('vikram'));
   await page.getByLabel('Password', { exact: true }).fill(DEMO_PASSWORD);
@@ -67,7 +67,7 @@ test('a customer turns on two-step verification and can log in with a recovery c
   await page.getByRole('button', { name: /Use a recovery code/ }).click();
   await page.getByLabel('Recovery code').fill(recoveryCode);
   await page.getByRole('button', { name: 'Verify and log in' }).click();
-  // Logging out from this page set ?next=, so sign-in returns here.
-  await expect(page).toHaveURL(/\/app\/security\/sessions$/);
+  await expect(page).toHaveURL(/\/app\/dashboard$/);
+  await page.goto('/app/security/sessions');
   await expect(page.getByText('9 of 10 recovery codes left.')).toBeVisible();
 });

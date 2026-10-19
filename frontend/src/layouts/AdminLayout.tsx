@@ -1,5 +1,5 @@
 import { BarChart3, FileClock, KeyRound, LayoutDashboard, Settings, ShieldAlert, UserCog, Users } from 'lucide-react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { PortalShell, type AccountLink, type NavSection } from './shared';
 
@@ -31,7 +31,6 @@ const ACCOUNT_LINKS: AccountLink[] = [
 
 export function AdminLayout() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
 
   return (
     <PortalShell
@@ -41,10 +40,7 @@ export function AdminLayout() {
       sections={SECTIONS}
       user={user ? { name: user.name, email: user.email } : null}
       accountLinks={ACCOUNT_LINKS}
-      onLogout={async () => {
-        await logout();
-        navigate('/login', { replace: true });
-      }}
+      onLogout={() => void logout()}
     >
       <Outlet />
     </PortalShell>

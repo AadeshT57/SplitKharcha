@@ -107,7 +107,8 @@ test('logging out ends the session on the server', async ({ page }) => {
   await loginAsCustomer(page, 'vikram');
   await page.locator('.user-menu__trigger').click();
   await page.getByRole('button', { name: 'Log out' }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   const me = await page.request.get('/api/v1/auth/me');
   expect(me.status()).toBe(401);
 });

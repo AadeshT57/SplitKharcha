@@ -1,6 +1,5 @@
 import { Download, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { Alert, Badge, Button, Card, Modal, PageHeader, SectionTitle, Spinner, TextField } from '../../components/ui';
 import { ApiError, api, apiUrl, errorMessage } from '../../lib/api';
@@ -218,7 +217,6 @@ function PasswordCard({ hasPassword, onChanged }: { hasPassword: boolean; onChan
 
 function DataCard({ hasPassword }: { hasPassword: boolean }) {
   const { logout } = useAuth();
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -231,8 +229,7 @@ function DataCard({ hasPassword }: { hasPassword: boolean }) {
     setBusy(true);
     try {
       await api('/account/delete', { method: 'POST', body: { ...(hasPassword ? { password } : {}), confirm } });
-      await logout();
-      navigate('/', { replace: true });
+      await logout('/');
     } catch (err) {
       setError(
         err instanceof ApiError && err.code === 'REAUTH_REQUIRED'

@@ -1,6 +1,6 @@
 import { LayoutDashboard, MailCheck, RefreshCw, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
 import { useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { Alert, Button, Card } from '../components/ui';
@@ -33,7 +33,6 @@ const ALLOWED_WHILE_UNVERIFIED = ['/app/profile', '/app/security/sessions'];
 
 export function CustomerLayout() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const pending = user?.status === 'PENDING_VERIFICATION';
   const blocked = pending && !ALLOWED_WHILE_UNVERIFIED.some((p) => location.pathname.startsWith(p));
@@ -44,10 +43,7 @@ export function CustomerLayout() {
       sections={SECTIONS}
       user={user ? { name: user.name, email: user.email } : null}
       accountLinks={ACCOUNT_LINKS}
-      onLogout={async () => {
-        await logout();
-        navigate('/login', { replace: true });
-      }}
+      onLogout={() => void logout()}
       banner={<OfflineBanner />}
     >
       {blocked ? <VerifyPending /> : <Outlet />}

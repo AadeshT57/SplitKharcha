@@ -3,7 +3,8 @@ import { api } from '../lib/api';
 import { clearOfflineData } from '../lib/pwa';
 import type { CurrentUser } from '../lib/types';
 
-type AuthState = { status: 'loading' } | { status: 'anonymous' } | { status: 'authenticated'; user: CurrentUser };
+/** `signedOutTo` is set when the user logged out on purpose, so guards send them there instead of asking them to log in again. */
+type AuthState = { status: 'loading' } | { status: 'anonymous'; signedOutTo?: string } | { status: 'authenticated'; user: CurrentUser };
 
 type LoginInput = { email: string; password: string; totpCode?: string; recoveryCode?: string; rememberMe?: boolean };
 
@@ -11,7 +12,7 @@ type AuthContextValue = {
   state: AuthState;
   user: CurrentUser | null;
   login: (input: LoginInput) => Promise<CurrentUser>;
-  logout: () => Promise<void>;
+  logout: (redirectTo?: string) => Promise<void>;
   refresh: () => Promise<void>;
 };
 
@@ -59,12 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return user;
   }, []);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (redirectTo = '/login') => {
     try {
       await api('/auth/logout', { method: 'POST' });
     } finally {
       await clearOfflineData();
-      setState({ status: 'anonymous' });
+      setState({ status: 'anonymous', signedOutTo: redirectTo });
     }
   }, []);
 
