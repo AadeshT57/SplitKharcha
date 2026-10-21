@@ -18,6 +18,27 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// A UI hint only ("this browser had a session"), never trusted for access: the server checks the session cookie.
+const SIGNED_IN_HINT_KEY = 'sk-signed-in';
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function hadSessionBefore(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_IN_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function rememberSession(signedIn: boolean) {
+  try {
+    if (signedIn) localStorage.setItem(SIGNED_IN_HINT_KEY, '1');
+    else localStorage.removeItem(SIGNED_IN_HINT_KEY);
+  } catch {
+    // Storage unavailable: every visit is treated as a first visit.
+  }
+}
+
 async function fetchAuthState(): Promise<AuthState> {
   try {
     const { user } = await api<{ user: CurrentUser }>('/auth/me');
@@ -43,6 +64,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (state.status !== 'loading') rememberSession(state.status === 'authenticated');
+  }, [state.status]);
 
   useEffect(() => {
     const onExpired = () => {

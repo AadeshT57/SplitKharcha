@@ -101,10 +101,22 @@
 
 .full-page-spinner {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-height: 100vh;
+  min-height: 100dvh;
   align-items: center;
   justify-content: center;
+  padding-inline: var(--space-6);
   color: var(--accent-text);
+}
+
+.full-page-spinner__note {
+  max-width: 22rem;
+  min-height: 1.5em;
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--ink-60);
 }
 
 /* ── Form fields ───────────────────────────────────────────────────────────── */
@@ -496,11 +508,15 @@ textarea.control {
 
 /* ── Tabs ──────────────────────────────────────────────────────────────────── */
 
+.tabs-wrap {
+  container-type: inline-size;
+  margin-bottom: var(--space-5);
+}
+
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
-  margin-bottom: var(--space-5);
-  overflow-x: auto;
   border-bottom: 1px solid var(--line);
 }
 
@@ -524,6 +540,39 @@ textarea.control {
 .tab[aria-selected="true"] {
   border-bottom-color: var(--accent-text);
   color: var(--accent-text);
+}
+
+/* Narrow screens: every tab stays visible as a segmented grid instead of a hidden scroll strip. */
+@container (max-width: 46rem) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(var(--tab-cols, 3), minmax(0, 1fr));
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    min-height: 3.25rem;
+    margin-bottom: 0;
+    padding: var(--space-2) var(--space-1);
+    border-bottom: 0;
+    border-radius: var(--radius-md);
+    font-size: var(--text-xs);
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tab[aria-selected="true"] {
+    background: var(--sand);
+  }
 }
 
 /* ── Lists ─────────────────────────────────────────────────────────────────── */

@@ -39,6 +39,22 @@ test('the eye button shows and hides the password', async ({ page }) => {
   await expect(password).toHaveAttribute('type', 'password');
 });
 
+test('landing page section links scroll without adding #section to the address', async ({ page }) => {
+  await page.goto('/');
+  const sections = page.getByRole('navigation', { name: 'Page sections' });
+  for (const [label, id] of [
+    ['Features', 'features'],
+    ['How it works', 'how-it-works'],
+    ['Security', 'security'],
+  ] as const) {
+    await sections.getByRole('link', { name: label }).click();
+    await expect(page.locator(`#${id}`)).toBeInViewport();
+    await expect(page.locator(`#${id}`)).toBeFocused();
+    expect(new URL(page.url()).hash).toBe('');
+  }
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('a failed login gives a generic message', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(demoEmail('asha'));

@@ -114,7 +114,9 @@ export function GroupReportPage() {
                   <th scope="col">Date</th>
                   <th scope="col">Description</th>
                   <th scope="col">Paid by</th>
-                  <th scope="col">Category</th>
+                  <th scope="col" className="report__optional">
+                    Category
+                  </th>
                   <th scope="col" className="num-cell">
                     Amount
                   </th>
@@ -126,7 +128,7 @@ export function GroupReportPage() {
                     <td>{formatDate(e.expenseDate)}</td>
                     <td>{e.description}</td>
                     <td>{e.paidByName}</td>
-                    <td>{e.category ? titleCase(e.category) : '—'}</td>
+                    <td className="report__optional">{e.category ? titleCase(e.category) : '—'}</td>
                     <td className="num-cell">
                       <Money paise={e.amountPaise} />
                     </td>

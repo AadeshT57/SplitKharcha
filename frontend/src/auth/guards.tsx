@@ -5,7 +5,7 @@ import { PublicLayout } from '../layouts/PublicLayout';
 import { safeNextPath } from '../lib/format';
 import type { AppRole, CurrentUser } from '../lib/types';
 import { NotFoundPage } from '../pages/public/TokenPages';
-import { homeFor, useAuth } from './AuthContext';
+import { hadSessionBefore, homeFor, useAuth } from './AuthContext';
 
 // Route guards shape the experience only. Every API endpoint enforces its own authorization.
 
@@ -36,11 +36,15 @@ function destinationFor(user: CurrentUser, nextParam: string | null): string {
   return allowed ? next : homeFor(user);
 }
 
-/** Login/register pages: signed-in users go to `?next=` (if it suits their role) or their portal. */
-export function PublicOnly({ children }: { children: ReactNode }) {
+/**
+ * Login/register pages: signed-in users go to `?next=` (if it suits their role) or their portal.
+ * `showToNewVisitors` renders the page while the session check is pending for browsers that never signed in,
+ * so a sleeping API does not hold up the landing page.
+ */
+export function PublicOnly({ children, showToNewVisitors = false }: { children: ReactNode; showToNewVisitors?: boolean }) {
   const { state } = useAuth();
   const [params] = useSearchParams();
-  if (state.status === 'loading') return <FullPageSpinner />;
+  if (state.status === 'loading') return showToNewVisitors && !hadSessionBefore() ? <>{children}</> : <FullPageSpinner />;
   if (state.status === 'authenticated') return <Navigate to={destinationFor(state.user, params.get('next'))} replace />;
   return <>{children}</>;
 }

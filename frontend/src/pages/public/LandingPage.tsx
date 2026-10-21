@@ -23,6 +23,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
+import { LogoMark } from '../../layouts/shared';
 import { CURRENCY_CODES } from '../../lib/format';
 
 const FEATURES: Array<{ icon: LucideIcon; title: string; body: string }> = [
@@ -211,7 +212,7 @@ function AppPreview() {
           <p>splitkharcha.com/app/groups</p>
         </div>
         <div className="lp-preview__header">
-          <span className="logo__mark">SK</span>
+          <LogoMark />
           <strong>SplitKharcha</strong>
           <span className="avatar lp-preview__avatar">AS</span>
         </div>

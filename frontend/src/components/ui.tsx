@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
   type Ref,
@@ -50,10 +51,20 @@ export function Spinner({ small = false, label }: { small?: boolean; label?: str
   );
 }
 
+const SLOW_LOAD_MS = 3000;
+
 export function FullPageSpinner() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_LOAD_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <div className="full-page-spinner">
       <Spinner label="Loading…" />
+      <p className="full-page-spinner__note" aria-live="polite">
+        {slow ? 'Waking up the server. This can take up to a minute on the first visit.' : ''}
+      </p>
     </div>
   );
 }
@@ -342,13 +353,15 @@ export function Tabs<T extends string>({
   onChange: (id: T) => void;
 }) {
   return (
-    <div role="tablist" aria-label="Sections" className="tabs">
-      {tabs.map(({ id, label, icon: Icon }) => (
-        <button key={id} role="tab" type="button" aria-selected={active === id} onClick={() => onChange(id)} className="tab">
-          {Icon && <Icon size={16} aria-hidden="true" />}
-          {label}
-        </button>
-      ))}
+    <div className="tabs-wrap">
+      <div role="tablist" aria-label="Sections" className="tabs" style={{ '--tab-cols': Math.min(tabs.length, 3) } as CSSProperties}>
+        {tabs.map(({ id, label, icon: Icon }) => (
+          <button key={id} role="tab" type="button" aria-selected={active === id} onClick={() => onChange(id)} className="tab">
+            {Icon && <Icon size={16} aria-hidden="true" />}
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,23 +1,42 @@
 import { ChevronDown, LogOut, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun, X, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { cx } from '../lib/cx';
 import { type ThemeChoice, setThemeChoice, useThemeChoice } from '../lib/theme';
 
+export function LogoMark() {
+  return (
+    <svg aria-hidden="true" className="logo__mark" viewBox="0 0 32 32" fill="none">
+      <rect width="32" height="32" rx="8" fill="#163A33" />
+      <circle cx="13" cy="16" r="6.5" stroke="#E7C37A" strokeWidth="2" />
+      <circle cx="19" cy="16" r="6.5" stroke="#F4EFE6" strokeWidth="2" />
+    </svg>
+  );
+}
+
 export function Logo({ to = '/' }: { to?: string }) {
   return (
     <Link to={to} className="logo">
-      <span aria-hidden="true" className="logo__mark">
-        SK
-      </span>
+      <LogoMark />
       <span className="logo__text">SplitKharcha</span>
     </Link>
   );
 }
 
+/** In-page link handler: scrolls to and focuses the target without adding `#id` to the address bar. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function scrollToSection(event: MouseEvent<HTMLAnchorElement>, id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  event.preventDefault();
+  target.scrollIntoView({ block: 'start' });
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
+}
+
 export function SkipLink() {
   return (
-    <a href="#main" className="skip-link">
+    <a href="#main" className="skip-link" onClick={(e) => scrollToSection(e, 'main')}>
       Skip to main content
     </a>
   );

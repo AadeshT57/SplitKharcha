@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 export const ROOT = join(__dirname, '..', '..');
 export const BACKEND_PORT = 3101;
-export const FRONTEND_PORT = 5174;
+export const FRONTEND_PORT = Number(process.env['E2E_FRONTEND_PORT'] ?? 5174);
 export const FRONTEND_URL = `http://localhost:${FRONTEND_PORT}`;
 // A fixed, E2E-only TOTP secret for the seeded admin; it protects nothing outside the throwaway database.
 export const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';

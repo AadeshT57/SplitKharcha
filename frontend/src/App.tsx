@@ -31,7 +31,7 @@ export function App() {
         <Route
           path="/"
           element={
-            <PublicOnly>
+            <PublicOnly showToNewVisitors>
               <LandingPage />
             </PublicOnly>
           }

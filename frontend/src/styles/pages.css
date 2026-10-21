@@ -225,7 +225,6 @@
 .lp-preview__header .logo__mark {
   width: 1.5rem;
   height: 1.5rem;
-  font-size: 0.625rem;
 }
 
 .lp-preview__avatar {
@@ -809,6 +808,10 @@
 .members-layout {
   display: grid;
   gap: var(--space-6);
+}
+
+.members-layout > * {
+  min-width: 0;
 }
 
 @media (min-width: 1024px) {

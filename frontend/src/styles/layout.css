@@ -11,17 +11,9 @@
 }
 
 .logo__mark {
-  display: grid;
   flex-shrink: 0;
   width: 2rem;
   height: 2rem;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--gold);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--on-gold);
 }
 
 /* ── Icon button ───────────────────────────────────────────────────────────── */
@@ -158,9 +150,13 @@
 }
 
 @media (max-width: 479px) {
-  .portal-header .logo__text,
+  .portal-header .logo__mark,
   .portal-header__tag {
     display: none;
+  }
+
+  .portal-header .logo {
+    font-size: var(--text-lg);
   }
 }
 
@@ -308,9 +304,12 @@
 /* Main content */
 
 .portal-main {
+  /* Contains absolutely positioned descendants (e.g. .sr-only) so they cannot stretch the document. */
+  position: relative;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: var(--space-6) var(--space-4);
   scrollbar-gutter: stable;
 }
@@ -488,6 +487,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .announcement {
@@ -566,9 +566,27 @@
 }
 
 @media (max-width: 479px) {
-  .site-header .logo__text,
-  .site-header__cta {
+  .site-header__cta,
+  .site-header__wide-only,
+  .site-header .logo__mark {
     display: none;
+  }
+
+  .site-header .logo {
+    font-size: var(--text-lg);
+  }
+
+  .site-header__inner {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .site-header__nav {
+    gap: var(--space-1);
+  }
+
+  .site-header__nav .btn {
+    padding-inline: var(--space-3);
   }
 }
 

@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { homeFor, useAuth } from '../auth/AuthContext';
 import { ThemePicker } from '../components/ThemePicker';
 import { useApi } from '../lib/useApi';
-import { Logo, SkipLink, ThemeToggle } from './shared';
+import { Logo, SkipLink, ThemeToggle, scrollToSection } from './shared';
 
 const SECTION_LINKS = [
   { href: '#features', label: 'Features' },
@@ -33,7 +33,7 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
           {onLanding && (
             <nav aria-label="Page sections" className="site-header__sections">
               {SECTION_LINKS.map((l) => (
-                <a key={l.href} href={l.href}>
+                <a key={l.href} href={l.href} onClick={(e) => scrollToSection(e, l.href.slice(1))}>
                   {l.label}
                 </a>
               ))}
@@ -44,7 +44,8 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
             {user ? (
               <Link to={homeFor(user)} className="btn btn--primary">
                 <LayoutDashboard size={16} aria-hidden="true" />
-                Open {user.role === 'ADMIN' ? 'admin portal' : 'dashboard'}
+                <span className="site-header__wide-only">Open </span>
+                {user.role === 'ADMIN' ? 'Admin portal' : 'Dashboard'}
               </Link>
             ) : (
               <>
@@ -81,7 +82,7 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
           </div>
           <ThemePicker compact />
         </div>
-        <p className="site-footer__legal">© {new Date().getFullYear()} SplitKharcha</p>
+        <p className="site-footer__legal">© {new Date().getFullYear()} SplitKharcha. All rights reserved.</p>
       </footer>
     </div>
   );
