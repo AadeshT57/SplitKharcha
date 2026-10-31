@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PublicOnly, RequireRole } from './auth/guards';
+import { ScrollToTop } from './components/ScrollToTop';
 import { AdminLayout } from './layouts/AdminLayout';
 import { CustomerLayout } from './layouts/CustomerLayout';
 import { PublicLayout } from './layouts/PublicLayout';
@@ -26,75 +27,78 @@ import { ForgotPasswordPage, NotFoundPage, ResetPasswordPage, VerifyEmailPage } 
 
 export function App() {
   return (
-    <Routes>
-      <Route element={<PublicLayout />}>
+    <>
+      <ScrollToTop />
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route
+            path="/"
+            element={
+              <PublicOnly showToNewVisitors>
+                <LandingPage />
+              </PublicOnly>
+            }
+          />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+        </Route>
+        {/* One route element for both paths, so switching tabs animates instead of remounting. */}
         <Route
-          path="/"
           element={
-            <PublicOnly showToNewVisitors>
-              <LandingPage />
+            <PublicOnly>
+              <AuthPage />
             </PublicOnly>
           }
-        />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/terms" element={<TermsPage />} />
-        <Route path="/contact" element={<ContactPage />} />
-      </Route>
-      {/* One route element for both paths, so switching tabs animates instead of remounting. */}
-      <Route
-        element={
-          <PublicOnly>
-            <AuthPage />
-          </PublicOnly>
-        }
-      >
-        <Route path="/login" element={null} />
-        <Route path="/register" element={null} />
-      </Route>
+        >
+          <Route path="/login" element={null} />
+          <Route path="/register" element={null} />
+        </Route>
 
-      <Route
-        element={
-          <RequireRole role="CUSTOMER">
-            <CustomerLayout />
-          </RequireRole>
-        }
-      >
-        <Route path="/app" element={<Navigate to="/app/dashboard" replace />} />
-        <Route path="/app/dashboard" element={<DashboardPage />} />
-        <Route path="/app/groups" element={<GroupsPage />} />
-        <Route path="/app/groups/:groupId" element={<GroupDetailPage />} />
-        <Route path="/app/groups/:groupId/expenses/:expenseId" element={<ExpenseDetailPage />} />
-        <Route path="/app/groups/:groupId/report" element={<GroupReportPage />} />
-        <Route path="/app/profile" element={<ProfilePage />} />
-        <Route path="/app/security/sessions" element={<SessionsPage />} />
-        <Route path="/invite" element={<AcceptInvitePage />} />
-      </Route>
+        <Route
+          element={
+            <RequireRole role="CUSTOMER">
+              <CustomerLayout />
+            </RequireRole>
+          }
+        >
+          <Route path="/app" element={<Navigate to="/app/dashboard" replace />} />
+          <Route path="/app/dashboard" element={<DashboardPage />} />
+          <Route path="/app/groups" element={<GroupsPage />} />
+          <Route path="/app/groups/:groupId" element={<GroupDetailPage />} />
+          <Route path="/app/groups/:groupId/expenses/:expenseId" element={<ExpenseDetailPage />} />
+          <Route path="/app/groups/:groupId/report" element={<GroupReportPage />} />
+          <Route path="/app/profile" element={<ProfilePage />} />
+          <Route path="/app/security/sessions" element={<SessionsPage />} />
+          <Route path="/invite" element={<AcceptInvitePage />} />
+        </Route>
 
-      <Route
-        element={
-          <RequireRole role="ADMIN">
-            <AdminLayout />
-          </RequireRole>
-        }
-      >
-        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-        <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
-        <Route path="/admin/users" element={<AdminUsersPage />} />
-        <Route path="/admin/users/:userId" element={<AdminUserDetailPage />} />
-        <Route path="/admin/alerts" element={<AlertsPage />} />
-        <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
-        <Route path="/admin/reports" element={<ReportsPage />} />
-        <Route path="/admin/settings" element={<AdminSettingsPage />} />
-        <Route path="/admin/profile" element={<ProfilePage />} />
-        <Route path="/admin/security/sessions" element={<SessionsPage />} />
-      </Route>
+        <Route
+          element={
+            <RequireRole role="ADMIN">
+              <AdminLayout />
+            </RequireRole>
+          }
+        >
+          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+          <Route path="/admin/users" element={<AdminUsersPage />} />
+          <Route path="/admin/users/:userId" element={<AdminUserDetailPage />} />
+          <Route path="/admin/alerts" element={<AlertsPage />} />
+          <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+          <Route path="/admin/reports" element={<ReportsPage />} />
+          <Route path="/admin/settings" element={<AdminSettingsPage />} />
+          <Route path="/admin/profile" element={<ProfilePage />} />
+          <Route path="/admin/security/sessions" element={<SessionsPage />} />
+        </Route>
 
-      <Route element={<PublicLayout />}>
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+        <Route element={<PublicLayout />}>
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </>
   );
 }

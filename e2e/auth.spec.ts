@@ -66,6 +66,19 @@ test('footer product links from another page open the landing section without a 
   await expect(page.getByRole('contentinfo')).toContainText('Made in India');
 });
 
+test('public pages open at the top after a link click or a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.getByRole('contentinfo').getByRole('link', { name: /privacy policy/i }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('a failed login gives a generic message', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(demoEmail('asha'));

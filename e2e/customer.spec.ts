@@ -97,13 +97,35 @@ test('CSV export and the printable report', async ({ page }) => {
   await expect(page.getByText('Scuba diving')).toBeVisible();
 });
 
-test('dark mode is applied and remembered', async ({ page }) => {
+test('every new tab opens dark, and a reload keeps the tab’s theme choice', async ({ page, context }) => {
   await loginAsCustomer(page, 'vikram');
   await page.goto('/app/profile');
-  await page.getByRole('radio', { name: 'Dark' }).check({ force: true });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('radio', { name: 'Light' }).check({ force: true });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  const fresh = await context.newPage();
+  await fresh.goto('/app/profile');
+  await expect(fresh.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('navigating and reloading always start at the top of the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await loginAsCustomer(page, 'vikram');
+  const mainTop = () => page.evaluate(() => document.getElementById('main')?.scrollTop ?? 0);
+
+  await page.goto('/app/groups');
+  await page.locator('#main').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await page.getByRole('link', { name: 'Dashboard' }).first().click();
+  await expect(page).toHaveURL(/\/app\/dashboard$/);
+  expect(await mainTop()).toBe(0);
+
+  await page.locator('#main').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(await mainTop()).toBe(0);
 });
 
 test('a customer can export their data and turn off email reminders', async ({ page }) => {

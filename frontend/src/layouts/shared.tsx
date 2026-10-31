@@ -112,13 +112,8 @@ export function PortalShell({
   const [collapsed, setCollapsed] = useState(readCollapsed);
   // The mobile drawer belongs to the page it was opened on, so navigating closes it.
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
-  const mainRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const drawerOpen = !desktop && drawerPath === pathname;
-
-  useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0 });
-  }, [pathname]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -196,7 +191,7 @@ export function PortalShell({
 
       {drawerOpen && <div className="portal-backdrop" onClick={() => setDrawerPath(null)} aria-hidden="true" />}
 
-      <main id="main" ref={mainRef} className="portal-main" tabIndex={-1}>
+      <main id="main" className="portal-main" tabIndex={-1}>
         {banner}
         <div className="container">{children}</div>
       </main>

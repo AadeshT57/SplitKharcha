@@ -14,15 +14,17 @@ export function useThemeChoice(): ThemeChoice {
   return useSyncExternalStore(subscribe, getThemeChoice);
 }
 
+/** Per-tab storage: every new tab starts dark, while a reload keeps the tab's choice. */
 const STORAGE_KEY = 'sk-theme';
+const DEFAULT_CHOICE: ThemeChoice = 'dark';
 const media = () => window.matchMedia('(prefers-color-scheme: dark)');
 
 export function getThemeChoice(): ThemeChoice {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === 'light' || stored === 'dark' ? stored : 'system';
+    const stored = sessionStorage.getItem(STORAGE_KEY);
+    return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : DEFAULT_CHOICE;
   } catch {
-    return 'system';
+    return DEFAULT_CHOICE;
   }
 }
 
@@ -34,8 +36,7 @@ function apply(choice: ThemeChoice) {
 
 export function setThemeChoice(choice: ThemeChoice): void {
   try {
-    if (choice === 'system') localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, choice);
+    sessionStorage.setItem(STORAGE_KEY, choice);
   } catch {
     // Storage unavailable: the choice still applies for this page view.
   }
@@ -45,6 +46,11 @@ export function setThemeChoice(choice: ThemeChoice): void {
 
 /** Applies the saved theme and follows OS changes while "system" is selected. */
 export function initTheme(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage unavailable: nothing left over to clear.
+  }
   apply(getThemeChoice());
   media().addEventListener('change', () => {
     if (getThemeChoice() === 'system') apply('system');
