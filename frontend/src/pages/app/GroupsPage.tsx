@@ -51,7 +51,7 @@ export function GroupsPage() {
                 <Card as="div" className="group-card">
                   <div className="row-between nowrap align-start">
                     <h2 className="section-title">{g.name}</h2>
-                    {g.myRole === 'OWNER' && <Badge tone="gold">Owner</Badge>}
+                    {g.myRole === 'OWNER' && <Badge tone="primary">Owner</Badge>}
                   </div>
                   {g.description && <p className="group-card__description">{g.description}</p>}
                   <p className="group-card__meta">

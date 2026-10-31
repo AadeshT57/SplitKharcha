@@ -1,57 +1,107 @@
 :root {
-  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-sans);
+  --tracking-tight: -0.025em;
   --font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
 
-  --ink: #14221f;
-  --ink-80: rgb(20 34 31 / 0.8);
-  --ink-70: rgb(20 34 31 / 0.7);
-  --ink-60: rgb(20 34 31 / 0.6);
-  --ink-50: rgb(20 34 31 / 0.5);
-  --forest: #163a33;
-  --moss: #2f6b5a;
-  --moss-10: rgb(47 107 90 / 0.1);
-  --moss-15: rgb(47 107 90 / 0.15);
-  --moss-30: rgb(47 107 90 / 0.3);
-  --gold: #e7c37a;
-  --gold-20: rgb(231 195 122 / 0.2);
-  --gold-30: rgb(231 195 122 / 0.3);
-  --gold-40: rgb(231 195 122 / 0.4);
-  --sand: #f4efe6;
-  --sand-50: rgb(244 239 230 / 0.5);
-  --clay: #c45c3e;
-  --clay-10: rgb(196 92 62 / 0.1);
-  --clay-15: rgb(196 92 62 / 0.15);
-  --clay-30: rgb(196 92 62 / 0.3);
-  --paper: #fbf8f2;
-  --line: #d9d0c2;
+  /* Text */
+  --ink: #121212;
+  --ink-80: #262624;
+  --ink-70: #3d3d3a;
+  --ink-60: #6b6b66;
+  --ink-50: #6b6b66;
+  --placeholder: #a3a39e;
+
+  /* Surfaces */
+  --paper: #f7f7f5;
+  --surface: rgb(255 255 255 / 0.85);
+  /* Menus, inputs and dialogs that sit over other content stay opaque. */
+  --surface-solid: #ffffff;
+  --line: rgb(18 18 18 / 0.05);
+  --control-line: rgb(18 18 18 / 0.14);
+  --subtle: #efefec;
+  --subtle-50: rgb(239 239 236 / 0.6);
+  --surface-translucent: rgb(255 255 255 / 0.7);
+  --header-bg: rgb(247 247 245 / 0.85);
+  --shell-tint: rgb(239 239 236 / 0.6);
+  --row-hover: rgb(0 0 0 / 0.025);
+  --backdrop: rgb(18 18 18 / 0.45);
+  --shade-fade: linear-gradient(180deg, rgb(240 240 237 / 0.9) 0%, rgb(240 240 237 / 0) 100%);
+  --glass-blur: none;
   /* Text on dark/accent backgrounds; stays white in both themes. */
   --white: #ffffff;
-  /* Cards, inputs and other raised surfaces. */
-  --surface: #ffffff;
-  --surface-translucent: rgb(255 255 255 / 0.6);
-  --header-bg: rgb(251 248 242 / 0.9);
-  --shell-tint: rgb(244 239 230 / 0.6);
-  --row-hover: rgb(244 239 230 / 0.4);
-  --placeholder: rgb(20 34 31 / 0.4);
-  --danger-hover: #ad4f34;
-  --backdrop: rgb(20 34 31 / 0.4);
-  --chart-1: #2f6b5a;
-  --chart-2: #e7c37a;
-  --chart-3: #163a33;
-  --chart-4: #c45c3e;
-  --chart-grid: #d9d0c2;
-  --accent-text: #163a33;
-  --primary-hover: #2f6b5a;
-  /* Text on gold backgrounds; stays dark in both themes. */
-  --on-gold: #163a33;
-  --danger: #c45c3e;
-  --admin-nav: #14221f;
-  --admin-nav-line: rgb(244 239 230 / 0.12);
-  --admin-nav-text: #f4efe6;
-  --admin-nav-muted: rgb(244 239 230 / 0.7);
-  --admin-nav-hover: rgb(244 239 230 / 0.08);
-  --admin-nav-active: rgb(231 195 122 / 0.16);
+
+  /* Primary action — Add expense and other major actions */
+  --primary: #a3e635;
+  --primary-hover: #84cc16;
+  --primary-10: rgb(163 230 53 / 0.12);
+  --primary-15: rgb(163 230 53 / 0.2);
+  --primary-30: rgb(163 230 53 / 0.45);
+  /* Lime needs dark text in both themes. */
+  --on-primary: #121212;
+  /* Lime is unreadable as text on white; links use a deep lime. */
+  --accent-text: #4d7c0f;
+
+  /* Tabs, focus and other interactive outlines */
+  --accent: #4d7c0f;
+  --accent-ink: #3f6212;
+  --accent-10: rgb(77 124 15 / 0.07);
+  --accent-15: rgb(77 124 15 / 0.11);
+  --accent-20: rgb(77 124 15 / 0.16);
+  --accent-30: rgb(77 124 15 / 0.24);
+  --on-accent: #ffffff;
+
+  /* Balances */
+  --positive: #0d9488;
+  --positive-ink: #0f766e;
+  --positive-10: rgb(13 148 136 / 0.07);
+  --positive-15: rgb(13 148 136 / 0.11);
+  --positive-30: rgb(13 148 136 / 0.28);
+  --positive-fade: linear-gradient(90deg, rgb(13 148 136 / 0.08) 0%, rgb(13 148 136 / 0) 100%);
+  --negative: #ea580c;
+  --negative-ink: #c2410c;
+  --negative-10: rgb(234 88 12 / 0.07);
+  --negative-15: rgb(234 88 12 / 0.11);
+  --negative-30: rgb(234 88 12 / 0.28);
+  --negative-fade: linear-gradient(90deg, rgb(234 88 12 / 0.06) 0%, rgb(234 88 12 / 0) 100%);
+  --neutral: rgb(0 0 0 / 0.02);
+  /* Destructive actions (delete, sign out everywhere) keep a clear red. */
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+
+  /* Pending / warnings */
+  --warning: #d97706;
+  --warning-ink: #b45309;
+  --warning-15: rgb(217 119 6 / 0.12);
+  --warning-30: rgb(217 119 6 / 0.26);
+
+  /* Group / expense categories: gradient for dots and bars, fading shade for tag underlays */
+  --cat-travel: linear-gradient(135deg, #a78bfa 0%, #5b21b6 100%);
+  --cat-travel-shade: rgb(167 139 250 / 0.08);
+  --cat-housing: linear-gradient(135deg, #78716c 0%, #292524 100%);
+  --cat-housing-shade: rgb(120 113 108 / 0.1);
+  --cat-dining: linear-gradient(135deg, #f43f5e 0%, #9f1239 100%);
+  --cat-dining-shade: rgb(244 63 94 / 0.07);
+  --cat-subscriptions: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+  --cat-subscriptions-shade: rgb(251 191 36 / 0.06);
+  --cat-other: linear-gradient(135deg, #d6d3d1 0%, #78716c 100%);
+  --cat-other-shade: rgb(168 162 158 / 0.1);
+
+  /* Charts */
+  --chart-1: #121212;
+  --chart-2: #84cc16;
+  --chart-3: #a78bfa;
+  --chart-4: #ea580c;
+  --chart-grid: rgb(18 18 18 / 0.06);
+
+  /* Admin portal chrome */
+  --admin-nav: #121212;
+  --admin-nav-line: rgb(242 242 240 / 0.08);
+  --admin-nav-text: #f2f2f0;
+  --admin-nav-muted: rgb(242 242 240 / 0.62);
+  --admin-nav-hover: rgb(242 242 240 / 0.06);
+  --admin-nav-active: rgb(204 255 0 / 0.12);
+  --admin-nav-accent: #ccff00;
   color-scheme: light;
 
   --radius-sm: 0.375rem;
@@ -61,8 +111,8 @@
   --radius-xl: 1.5rem;
   --radius-full: 999px;
 
-  --shadow-sm: 0 1px 2px rgb(20 34 31 / 0.06);
-  --shadow-lg: 0 20px 40px rgb(20 34 31 / 0.18);
+  --shadow-sm: 0 1px 2px rgb(18 18 18 / 0.05);
+  --shadow-lg: 0 20px 40px rgb(18 18 18 / 0.12);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -80,59 +130,93 @@
   --text-xl: 1.25rem;
   --text-2xl: 1.5rem;
   --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
   --text-5xl: 3rem;
+  --text-6xl: 3.75rem;
 
-  --focus-ring: 2px solid var(--moss);
+  --focus-ring: 2px solid var(--accent);
   --transition: 150ms ease;
 }
 
 /* Dark theme: same token names, so every component follows without per-component rules. */
 :root[data-theme='dark'] {
-  --ink: #e6ede9;
-  --ink-80: rgb(230 237 233 / 0.85);
-  --ink-70: rgb(230 237 233 / 0.75);
-  --ink-60: rgb(230 237 233 / 0.65);
-  --ink-50: rgb(230 237 233 / 0.55);
-  --forest: #23584a;
-  --moss: #6cc2a6;
-  --moss-10: rgb(108 194 166 / 0.12);
-  --moss-15: rgb(108 194 166 / 0.18);
-  --moss-30: rgb(108 194 166 / 0.35);
-  --gold: #e7c37a;
-  --gold-20: rgb(231 195 122 / 0.16);
-  --gold-30: rgb(231 195 122 / 0.26);
-  --gold-40: rgb(231 195 122 / 0.36);
-  --sand: #1d2825;
-  --sand-50: rgb(29 40 37 / 0.6);
-  --clay: #ec8a6c;
-  --clay-10: rgb(236 138 108 / 0.12);
-  --clay-15: rgb(236 138 108 / 0.18);
-  --clay-30: rgb(236 138 108 / 0.35);
-  --paper: #0f1614;
-  --line: #2d3b37;
-  --surface: #161f1c;
-  --surface-translucent: rgb(22 31 28 / 0.7);
-  --header-bg: rgb(15 22 20 / 0.9);
-  --shell-tint: #121a18;
-  --row-hover: rgb(255 255 255 / 0.04);
-  --placeholder: rgb(230 237 233 / 0.4);
-  --danger-hover: #9c3d23;
-  --backdrop: rgb(0 0 0 / 0.6);
+  --ink: #f2f2f0;
+  --ink-80: #e2e2df;
+  --ink-70: #c4c4c0;
+  --ink-60: #88888c;
+  --ink-50: #88888c;
+  --placeholder: #5c5c60;
+
+  --paper: #0b0b0c;
+  --surface: rgb(22 22 24 / 0.75);
+  --surface-solid: #161618;
+  --line: rgb(255 255 255 / 0.04);
+  --control-line: rgb(255 255 255 / 0.12);
+  --subtle: #1c1c1f;
+  --subtle-50: rgb(28 28 31 / 0.6);
+  --surface-translucent: rgb(22 22 24 / 0.6);
+  --header-bg: rgb(11 11 12 / 0.8);
+  --shell-tint: #0e0e10;
+  --row-hover: rgb(255 255 255 / 0.03);
+  --backdrop: rgb(0 0 0 / 0.65);
+  --shade-fade: linear-gradient(180deg, rgb(32 32 36 / 0.5) 0%, rgb(32 32 36 / 0) 100%);
+  --glass-blur: blur(24px);
+
+  --primary: #ccff00;
+  --primary-hover: #d9ff4d;
+  --primary-10: rgb(204 255 0 / 0.07);
+  --primary-15: rgb(204 255 0 / 0.1);
+  --primary-30: rgb(204 255 0 / 0.3);
+  --on-primary: #0b0b0c;
+  --accent-text: #ccff00;
+
+  --accent: #ccff00;
+  --accent-ink: #ccff00;
+  --accent-10: rgb(204 255 0 / 0.07);
+  --accent-15: rgb(204 255 0 / 0.1);
+  --accent-20: rgb(204 255 0 / 0.14);
+  --accent-30: rgb(204 255 0 / 0.24);
+  --on-accent: #0b0b0c;
+
+  --positive: #2dd4bf;
+  --positive-ink: #5eead4;
+  --positive-10: rgb(45 212 191 / 0.07);
+  --positive-15: rgb(45 212 191 / 0.12);
+  --positive-30: rgb(45 212 191 / 0.3);
+  --positive-fade: linear-gradient(90deg, rgb(45 212 191 / 0.06) 0%, rgb(45 212 191 / 0) 100%);
+  --negative: #f97316;
+  --negative-ink: #fdba74;
+  --negative-10: rgb(249 115 22 / 0.07);
+  --negative-15: rgb(249 115 22 / 0.12);
+  --negative-30: rgb(249 115 22 / 0.3);
+  --negative-fade: linear-gradient(90deg, rgb(249 115 22 / 0.04) 0%, rgb(249 115 22 / 0) 100%);
+  --neutral: rgb(255 255 255 / 0.02);
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+
+  --warning: #fbbf24;
+  --warning-ink: #fcd34d;
+  --warning-15: rgb(251 191 36 / 0.12);
+  --warning-30: rgb(251 191 36 / 0.26);
+
+  /* The light-mode stone gradient disappears on near-black; same hue, lifted. */
+  --cat-housing: linear-gradient(135deg, #a8a29e 0%, #57534e 100%);
+
+  --chart-1: #f2f2f0;
+  --chart-2: #ccff00;
+  --chart-3: #a78bfa;
+  --chart-4: #f97316;
+  --chart-grid: rgb(255 255 255 / 0.05);
+
+  --admin-nav: #070708;
+  --admin-nav-line: rgb(255 255 255 / 0.05);
+  --admin-nav-text: #f2f2f0;
+  --admin-nav-muted: rgb(242 242 240 / 0.6);
+  --admin-nav-hover: rgb(242 242 240 / 0.05);
+  --admin-nav-active: rgb(204 255 0 / 0.1);
+  --admin-nav-accent: #ccff00;
+
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-lg: 0 20px 40px rgb(0 0 0 / 0.5);
-  --chart-1: #6cc2a6;
-  --chart-2: #e7c37a;
-  --chart-3: #9fd8c4;
-  --chart-4: #ec8a6c;
-  --chart-grid: #2d3b37;
-  --accent-text: #8fd3bc;
-  --primary-hover: #2c6e5c;
-  --danger: #b4492c;
-  --admin-nav: #0b1210;
-  --admin-nav-line: #24302c;
-  --admin-nav-text: #e6ede9;
-  --admin-nav-muted: rgb(230 237 233 / 0.68);
-  --admin-nav-hover: rgb(230 237 233 / 0.07);
-  --admin-nav-active: rgb(231 195 122 / 0.14);
   color-scheme: dark;
 }

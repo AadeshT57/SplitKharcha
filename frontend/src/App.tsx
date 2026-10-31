@@ -19,9 +19,9 @@ import { GroupReportPage } from './pages/app/GroupReportPage';
 import { GroupDetailPage } from './pages/app/group/GroupDetailPage';
 import { GroupsPage } from './pages/app/GroupsPage';
 import { LandingPage } from './pages/public/LandingPage';
+import { AuthPage } from './pages/public/AuthPage';
+import { ContactPage } from './pages/public/ContactPage';
 import { PrivacyPage, TermsPage } from './pages/public/LegalPages';
-import { LoginPage } from './pages/public/LoginPage';
-import { RegisterPage } from './pages/public/RegisterPage';
 import { ForgotPasswordPage, NotFoundPage, ResetPasswordPage, VerifyEmailPage } from './pages/public/TokenPages';
 
 export function App() {
@@ -36,27 +36,23 @@ export function App() {
             </PublicOnly>
           }
         />
-        <Route
-          path="/login"
-          element={
-            <PublicOnly>
-              <LoginPage />
-            </PublicOnly>
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            <PublicOnly>
-              <RegisterPage />
-            </PublicOnly>
-          }
-        />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+      </Route>
+      {/* One route element for both paths, so switching tabs animates instead of remounting. */}
+      <Route
+        element={
+          <PublicOnly>
+            <AuthPage />
+          </PublicOnly>
+        }
+      >
+        <Route path="/login" element={null} />
+        <Route path="/register" element={null} />
       </Route>
 
       <Route

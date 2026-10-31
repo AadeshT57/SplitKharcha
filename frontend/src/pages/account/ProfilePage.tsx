@@ -49,19 +49,19 @@ export function ProfilePage() {
             <dd>{titleCase(user.role)}</dd>
             <dt>Status</dt>
             <dd>
-              <Badge tone={user.status === 'ACTIVE' ? 'green' : 'gold'}>{titleCase(user.status)}</Badge>
+              <Badge tone={user.status === 'ACTIVE' ? 'positive' : 'warning'}>{titleCase(user.status)}</Badge>
             </dd>
             {user.role === 'ADMIN' && (
               <>
                 <dt>MFA</dt>
-                <dd>{user.mfaEnabled ? <Badge tone="green">Enabled</Badge> : <Badge tone="red">Not enrolled</Badge>}</dd>
+                <dd>{user.mfaEnabled ? <Badge tone="positive">Enabled</Badge> : <Badge tone="negative">Not enrolled</Badge>}</dd>
               </>
             )}
             {prefs?.googleLinked && (
               <>
                 <dt>Sign-in</dt>
                 <dd>
-                  <Badge tone="green">Google linked</Badge>
+                  <Badge tone="positive">Google linked</Badge>
                 </dd>
               </>
             )}

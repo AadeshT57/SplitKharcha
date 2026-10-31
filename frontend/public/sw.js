@@ -5,7 +5,7 @@
  * non-GET request always go to the network. The data cache is wiped on logout
  * (CLEAR_DATA message from the page) so the next person on the device sees nothing.
  */
-const SHELL_CACHE = 'sk-shell-v1';
+const SHELL_CACHE = 'sk-shell-v4';
 const DATA_CACHE = 'sk-data-v1';
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/theme-init.js'];
 

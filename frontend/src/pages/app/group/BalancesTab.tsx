@@ -139,7 +139,7 @@ export function BalancesTab({
                       {covered && (
                         <>
                           {' '}
-                          <Badge tone="gold">Awaiting {t.toUserId === currentUserId ? 'you' : t.toName.split(' ')[0]}</Badge>
+                          <Badge tone="warning">Awaiting {t.toUserId === currentUserId ? 'you' : t.toName.split(' ')[0]}</Badge>
                         </>
                       )}
                     </span>

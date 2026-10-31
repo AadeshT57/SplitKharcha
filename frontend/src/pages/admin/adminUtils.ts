@@ -1,6 +1,8 @@
-export function statusTone(status: string): 'green' | 'gold' | 'red' | 'neutral' {
-  if (status === 'ACTIVE') return 'green';
-  if (status === 'PENDING_VERIFICATION') return 'gold';
-  if (status === 'SUSPENDED' || status === 'DISABLED') return 'red';
+import type { BadgeTone } from '../../components/ui';
+
+export function statusTone(status: string): BadgeTone {
+  if (status === 'ACTIVE') return 'positive';
+  if (status === 'PENDING_VERIFICATION') return 'warning';
+  if (status === 'SUSPENDED' || status === 'DISABLED') return 'negative';
   return 'neutral';
 }

@@ -105,7 +105,7 @@ export function AuditLogsPage() {
         {data && data.logs.length > 0 && (
           <div>
             <div className="table-wrap">
-              <table className="table table--xwide">
+              <table className="table table--xwide table--stack">
                 <caption className="sr-only">Audit log entries</caption>
                 <thead>
                   <tr>
@@ -121,14 +121,14 @@ export function AuditLogsPage() {
                   {data.logs.map((log) => (
                     <tr key={log.id}>
                       <td className="nowrap">{formatDateTime(log.createdAt)}</td>
-                      <td className="mono">{log.action}</td>
-                      <td>
+                      <td data-label="Action" className="mono">{log.action}</td>
+                      <td data-label="Actor">
                         <PersonLink person={log.actor} />
                       </td>
-                      <td>
+                      <td data-label="Target">
                         <PersonLink person={log.target} />
                       </td>
-                      <td className="audit-details">
+                      <td data-label="Details" className="audit-details">
                         {log.entityType && (
                           <span className="block">
                             {log.entityType} {log.entityId}
@@ -136,7 +136,7 @@ export function AuditLogsPage() {
                         )}
                         {summarize(log.metadata)}
                       </td>
-                      <td className="text-xs muted">{log.ipAddress ?? '—'}</td>
+                      <td data-label="IP" className="text-xs muted">{log.ipAddress ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>

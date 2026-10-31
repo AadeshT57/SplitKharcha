@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { CONTACT_EMAIL, OPERATOR } from '../../lib/contact';
 
-const CONTACT_EMAIL = 'support@splitkharcha.com';
-const OPERATOR = 'Aadesh Tawte';
 const LAST_UPDATED = '31 October 2026';
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
@@ -17,7 +16,11 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-const Contact = () => <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
+const Contact = () => (
+  <>
+    <strong className="legal__email">{CONTACT_EMAIL}</strong> (see <Link to="/contact">Contact</Link>)
+  </>
+);
 
 export function PrivacyPage() {
   return (

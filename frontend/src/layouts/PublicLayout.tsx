@@ -1,4 +1,5 @@
-import { LayoutDashboard, LogIn, Megaphone, UserPlus } from 'lucide-react';
+import { LayoutDashboard, LogIn, Megaphone, Menu, UserPlus, X } from 'lucide-react';
+import { useState, type MouseEvent } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { homeFor, useAuth } from '../auth/AuthContext';
 import { ThemePicker } from '../components/ThemePicker';
@@ -6,10 +7,36 @@ import { useApi } from '../lib/useApi';
 import { Logo, SkipLink, ThemeToggle, scrollToSection } from './shared';
 
 const SECTION_LINKS = [
-  { href: '#features', label: 'Features' },
-  { href: '#how-it-works', label: 'How it works' },
-  { href: '#security', label: 'Security' },
+  { id: 'features', label: 'Features' },
+  { id: 'professionals', label: 'For professionals' },
+  { id: 'how-it-works', label: 'How it works' },
+  { id: 'privacy', label: 'Privacy' },
+  { id: 'faq', label: 'FAQ' },
 ];
+
+const PRODUCT_LINKS = SECTION_LINKS.filter((l) => l.id !== 'privacy');
+
+/** Landing-page section link: scrolls in place on the landing page, otherwise opens it and scrolls there. */
+function SectionLink({ id, label, onLanding, onNavigate }: { id: string; label: string; onLanding: boolean; onNavigate?: () => void }) {
+  if (onLanding) {
+    return (
+      <a
+        href={`#${id}`}
+        onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+          scrollToSection(e, id);
+          onNavigate?.();
+        }}
+      >
+        {label}
+      </a>
+    );
+  }
+  return (
+    <Link to="/" state={{ section: id }} onClick={onNavigate}>
+      {label}
+    </Link>
+  );
+}
 
 export function PublicLayout({ children }: { children?: React.ReactNode }) {
   const { user } = useAuth();
@@ -17,6 +44,7 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
   const { data: settings } = useApi<{ registrationEnabled: boolean; announcement: string }>('/public/settings');
   const onLanding = pathname === '/';
   const canRegister = settings?.registrationEnabled !== false;
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <div className="public-shell">
@@ -33,9 +61,7 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
           {onLanding && (
             <nav aria-label="Page sections" className="site-header__sections">
               {SECTION_LINKS.map((l) => (
-                <a key={l.href} href={l.href} onClick={(e) => scrollToSection(e, l.href.slice(1))}>
-                  {l.label}
-                </a>
+                <SectionLink key={l.id} {...l} onLanding />
               ))}
             </nav>
           )}
@@ -61,8 +87,27 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
                 )}
               </>
             )}
+            {onLanding && (
+              <button
+                type="button"
+                className="btn btn--ghost site-header__menu-toggle"
+                aria-expanded={menuOpen}
+                aria-controls="site-menu"
+                aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+              </button>
+            )}
           </nav>
         </div>
+        {onLanding && menuOpen && (
+          <nav id="site-menu" aria-label="Page sections" className="site-header__menu">
+            {SECTION_LINKS.map((l) => (
+              <SectionLink key={l.id} {...l} onLanding onNavigate={() => setMenuOpen(false)} />
+            ))}
+          </nav>
+        )}
       </header>
       <main id="main" className="public-main">
         {children ?? <Outlet context={{ canRegister }} />}
@@ -72,17 +117,56 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
           <div className="site-footer__brand">
             <Logo />
             <p>SplitKharcha records shared expenses and repayments. It never moves money between bank accounts.</p>
+            <div className="site-footer__theme">
+              <p>Theme</p>
+              <ThemePicker compact />
+            </div>
           </div>
-          <div className="site-footer__links">
-            <Link to="/login">Log in</Link>
-            {canRegister && <Link to="/register">Create account</Link>}
-            <Link to="/forgot-password">Forgot password</Link>
-            <Link to="/privacy">Privacy Policy</Link>
-            <Link to="/terms">Terms of Use</Link>
-          </div>
-          <ThemePicker compact />
+          <nav aria-label="Product" className="site-footer__col">
+            <h2>Product</h2>
+            <ul>
+              {PRODUCT_LINKS.map((l) => (
+                <li key={l.id}>
+                  <SectionLink {...l} onLanding={onLanding} />
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label="Account" className="site-footer__col">
+            <h2>Account</h2>
+            <ul>
+              <li>
+                <Link to="/login">Log in</Link>
+              </li>
+              {canRegister && (
+                <li>
+                  <Link to="/register">Create account</Link>
+                </li>
+              )}
+              <li>
+                <Link to="/forgot-password">Reset password</Link>
+              </li>
+            </ul>
+          </nav>
+          <nav aria-label="Legal" className="site-footer__col">
+            <h2>Legal</h2>
+            <ul>
+              <li>
+                <Link to="/privacy">Privacy Policy</Link>
+              </li>
+              <li>
+                <Link to="/terms">Terms of Use</Link>
+              </li>
+              <li>
+                <Link to="/contact">Contact</Link>
+              </li>
+            </ul>
+          </nav>
         </div>
-        <p className="site-footer__legal">© {new Date().getFullYear()} SplitKharcha. All rights reserved.</p>
+        <div className="site-footer__bottom">
+          <p>© {new Date().getFullYear()} SplitKharcha. All rights reserved.</p>
+          <p>Made in India</p>
+        </div>
       </footer>
     </div>
   );

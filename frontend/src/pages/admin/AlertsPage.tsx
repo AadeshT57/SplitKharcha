@@ -7,7 +7,7 @@ import type { Pagination, SecurityAlert } from '../../lib/types';
 import { useApi } from '../../lib/useApi';
 
 type Status = 'open' | 'acknowledged' | 'all';
-const severityTone = { HIGH: 'red', MEDIUM: 'gold', LOW: 'neutral' } as const;
+const severityTone = { HIGH: 'negative', MEDIUM: 'warning', LOW: 'neutral' } as const;
 
 export function AlertsPage() {
   const [status, setStatus] = useState<Status>('open');

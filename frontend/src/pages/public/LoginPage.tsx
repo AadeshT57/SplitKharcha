@@ -1,9 +1,10 @@
+import { KeyRound, Lock, LogIn, Mail } from 'lucide-react';
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { GoogleSignInButton, GoogleSignInError } from '../../components/GoogleSignIn';
 import { Alert, Button, PasswordField, TextField } from '../../components/ui';
-import { AuthCard } from '../../layouts/PublicLayout';
+import { RevealText } from '../../components/RevealText';
 import { ApiError, api } from '../../lib/api';
 
 function describeError(err: unknown): string {
@@ -63,11 +64,66 @@ function SecondFactorField({
   );
 }
 
-export function LoginPage() {
-  const { login, refresh } = useAuth();
+/** Second step after Google sign-in when the account has two-step verification turned on. */
+export function GoogleSecondStep() {
+  const { refresh } = useAuth();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const googleStep = params.get('mfa') === 'google';
+  const [code, setCode] = useState('');
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  function toggleRecovery() {
+    setUseRecovery((v) => !v);
+    setCode('');
+    setError(null);
+    setTimeout(() => codeRef.current?.focus(), 0);
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const body = useRecovery ? { recoveryCode: code } : { totpCode: code };
+      const { next } = await api<{ next: string }>('/auth/google/mfa', { method: 'POST', body });
+      navigate(`/login?next=${encodeURIComponent(next)}`, { replace: true });
+      await refresh();
+    } catch (err) {
+      setError(describeError(err));
+      if (err instanceof ApiError && err.code === 'MFA_INVALID') setCode('');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="auth-form">
+      <header className="auth-form__head">
+        <h1 className="auth-form__title">
+          <RevealText parts={[{ text: 'One more step' }]} />
+        </h1>
+        <p className="auth-form__subtitle">Your account has two-step verification turned on.</p>
+      </header>
+      <form onSubmit={onSubmit} className="auth-form__fields auth-enter" noValidate>
+        {error && <Alert>{error}</Alert>}
+        <SecondFactorField useRecovery={useRecovery} value={code} onChange={setCode} onToggle={toggleRecovery} inputRef={codeRef} />
+        <Button type="submit" block loading={submitting}>
+          Verify and log in
+        </Button>
+        <div className="auth-card__links">
+          <Link to="/login" className="link">
+            Start again
+          </Link>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export function LoginForm() {
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -77,8 +133,6 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
-
-  const factor = () => (useRecovery ? { recoveryCode: code } : { totpCode: code });
 
   function toggleRecovery() {
     setUseRecovery((v) => !v);
@@ -93,7 +147,8 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       // PublicOnly redirects (honouring ?next=) once the auth state flips to authenticated.
-      await login({ email, password, rememberMe, ...(needsCode ? factor() : {}) });
+      const factor = useRecovery ? { recoveryCode: code } : { totpCode: code };
+      await login({ email, password, rememberMe, ...(needsCode ? factor : {}) });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'MFA_REQUIRED') {
         setNeedsCode(true);
@@ -107,47 +162,20 @@ export function LoginPage() {
     }
   }
 
-  async function onGoogleStep(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    try {
-      const { next } = await api<{ next: string }>('/auth/google/mfa', { method: 'POST', body: factor() });
-      navigate(`/login?next=${encodeURIComponent(next)}`, { replace: true });
-      await refresh();
-    } catch (err) {
-      setError(describeError(err));
-      if (err instanceof ApiError && err.code === 'MFA_INVALID') setCode('');
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  if (googleStep) {
-    return (
-      <AuthCard title="One more step" subtitle="Your account has two-step verification turned on.">
-        <form onSubmit={onGoogleStep} className="stack" noValidate>
-          {error && <Alert>{error}</Alert>}
-          <SecondFactorField useRecovery={useRecovery} value={code} onChange={setCode} onToggle={toggleRecovery} inputRef={codeRef} />
-          <Button type="submit" block loading={submitting}>
-            Verify and log in
-          </Button>
-          <div className="auth-card__links">
-            <Link to="/login" className="link">
-              Start again
-            </Link>
-          </div>
-        </form>
-      </AuthCard>
-    );
-  }
-
   return (
-    <AuthCard title="Welcome back" subtitle="Log in to see your groups and balances.">
-      <form onSubmit={onSubmit} className="stack" noValidate>
+    <div className="auth-form">
+      <header className="auth-form__head">
+        <h1 className="auth-form__title">
+          <RevealText parts={[{ text: 'Welcome back' }]} />
+        </h1>
+        <p className="auth-form__subtitle">Log in to see your groups and balances.</p>
+      </header>
+      <form onSubmit={onSubmit} className="auth-form__fields auth-enter" noValidate>
         {error ? <Alert>{error}</Alert> : <GoogleSignInError />}
-        <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} readOnly={needsCode} />
+        {!needsCode && <GoogleSignInButton rememberMe={rememberMe} />}
+        <TextField icon={Mail} placeholder="you@example.com" label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} readOnly={needsCode} />
         <PasswordField
+          icon={Lock}
           label="Password"
           autoComplete="current-password"
           required
@@ -156,26 +184,21 @@ export function LoginPage() {
           readOnly={needsCode}
         />
         {needsCode && <SecondFactorField useRecovery={useRecovery} value={code} onChange={setCode} onToggle={toggleRecovery} inputRef={codeRef} />}
-        <label className="check-option text-sm">
-          <input type="checkbox" className="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-          <span>
-            Keep me signed in
-            <span className="caption block">For up to 7 days on this device. Leave unticked on shared computers.</span>
-          </span>
-        </label>
-        <Button type="submit" block loading={submitting}>
-          {needsCode ? 'Verify and log in' : 'Log in'}
-        </Button>
-        {!needsCode && <GoogleSignInButton rememberMe={rememberMe} />}
-        <div className="auth-card__links">
-          <Link to="/forgot-password" className="link">
+        <div className="auth-form__options">
+          <label className="check-option text-sm">
+            <input type="checkbox" className="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+            <span>Keep me signed in</span>
+          </label>
+          <Link to="/forgot-password" className="auth-form__forgot">
+            <KeyRound size={14} aria-hidden="true" />
             Forgot password?
           </Link>
-          <Link to="/register" className="link">
-            Create an account
-          </Link>
         </div>
+        <Button type="submit" block loading={submitting} className="auth-shine">
+          {!submitting && <LogIn size={16} aria-hidden="true" />}
+          {needsCode ? 'Verify and log in' : 'Log in'}
+        </Button>
       </form>
-    </AuthCard>
+    </div>
   );
 }

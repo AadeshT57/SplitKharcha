@@ -14,8 +14,9 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { useCurrency } from '../lib/currency';
+import { categoryColor, categoryShade } from '../lib/categories';
 import { cx } from '../lib/cx';
-import { formatMoney } from '../lib/format';
+import { formatMoney, titleCase } from '../lib/format';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -108,16 +109,33 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
   return <textarea {...props} className={cx('control', className)} />;
 }
 
+/** Leading icon for a field; it sits after the input in the DOM so it can react to the input's focus. */
+function FieldIcon({ icon: Icon }: { icon: LucideIcon | undefined }) {
+  return Icon ? <Icon size={16} aria-hidden="true" className="field-icon" /> : null;
+}
+
 export function TextField({
   label,
   error,
   hint,
   ref,
+  icon,
+  className,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string | undefined; hint?: string; ref?: Ref<HTMLInputElement> }) {
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string | undefined; hint?: string; ref?: Ref<HTMLInputElement>; icon?: LucideIcon }) {
   return (
     <Field label={label} error={error} {...(hint ? { hint } : {})}>
-      {({ id, describedBy }) => <Input ref={ref} id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} {...props} />}
+      {({ id, describedBy }) => {
+        const input = <Input ref={ref} id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} className={cx(icon && 'control--icon', className)} {...props} />;
+        return icon ? (
+          <div className="icon-control">
+            {input}
+            <FieldIcon icon={icon} />
+          </div>
+        ) : (
+          input
+        );
+      }}
     </Field>
   );
 }
@@ -126,15 +144,25 @@ export function PasswordField({
   label,
   error,
   hint,
+  icon,
+  className,
   ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; error?: string | undefined; hint?: string }) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; error?: string | undefined; hint?: string; icon?: LucideIcon }) {
   const [visible, setVisible] = useState(false);
   const Icon = visible ? EyeOff : Eye;
   return (
     <Field label={label} error={error} {...(hint ? { hint } : {})}>
       {({ id, describedBy }) => (
-        <div className="password-control">
-          <Input id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} {...props} type={visible ? 'text' : 'password'} />
+        <div className={cx('password-control', icon && 'icon-control')}>
+          <Input
+            id={id}
+            aria-describedby={describedBy}
+            aria-invalid={error ? true : undefined}
+            className={cx(icon && 'control--icon', className)}
+            {...props}
+            type={visible ? 'text' : 'password'}
+          />
+          <FieldIcon icon={icon} />
           <button
             type="button"
             className="password-control__toggle"
@@ -163,8 +191,18 @@ export function Alert({ tone = 'error', children }: { tone?: 'error' | 'success'
   );
 }
 
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'green' | 'red' | 'gold' }) {
+export type BadgeTone = 'neutral' | 'positive' | 'negative' | 'warning' | 'primary' | 'accent';
+
+export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: BadgeTone }) {
   return <span className={`badge badge--${tone}`}>{children}</span>;
+}
+
+export function CategoryBadge({ category }: { category: string }) {
+  return (
+    <span className="badge badge--category" style={{ '--cat': categoryColor(category), '--cat-shade': categoryShade(category) } as CSSProperties}>
+      {titleCase(category)}
+    </span>
+  );
 }
 
 /** Amount in minor units. `signed` colours it: positive (owed to you) green, negative (you owe) red. */

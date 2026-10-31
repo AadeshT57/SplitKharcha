@@ -70,7 +70,7 @@ export function AdminUsersPage() {
         {data && data.users.length > 0 && (
           <div>
             <div className="table-wrap">
-              <table className="table table--wide table--hover">
+              <table className="table table--wide table--hover table--stack">
                 <caption className="sr-only">Users</caption>
                 <thead>
                   <tr>
@@ -90,12 +90,12 @@ export function AdminUsersPage() {
                         </Link>
                         <span className="caption">{u.email}</span>
                       </td>
-                      <td>{titleCase(u.role)}</td>
-                      <td>
+                      <td data-label="Role">{titleCase(u.role)}</td>
+                      <td data-label="Status">
                         <Badge tone={statusTone(u.status)}>{titleCase(u.status)}</Badge>
                       </td>
-                      <td>{formatDate(u.createdAt)}</td>
-                      <td>{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '—'}</td>
+                      <td data-label="Joined">{formatDate(u.createdAt)}</td>
+                      <td data-label="Last login">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

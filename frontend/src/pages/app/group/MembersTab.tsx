@@ -70,12 +70,12 @@ export function MembersTab({
                 <span className="item-title">
                   {m.name} {m.id === currentUserId && <span className="muted">(you)</span>}
                 </span>
-                <span className="caption truncate">
+                <span className="caption break-words">
                   {m.email} · joined {formatDate(m.joinedAt)}
                 </span>
               </span>
               <span className="row">
-                <Badge tone={m.role === 'OWNER' ? 'gold' : 'neutral'}>{m.role === 'OWNER' ? 'Owner' : 'Member'}</Badge>
+                <Badge tone={m.role === 'OWNER' ? 'primary' : 'neutral'}>{m.role === 'OWNER' ? 'Owner' : 'Member'}</Badge>
                 {isOwner && !archived && m.id !== currentUserId && (
                   <>
                     <Button variant="ghost" onClick={() => void changeRole(m, m.role === 'OWNER' ? 'MEMBER' : 'OWNER')}>

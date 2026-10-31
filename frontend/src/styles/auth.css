@@ -1,0 +1,945 @@
+/* ── Log in / Create account ───────────────────────────────────────────────── */
+
+/* Fills the viewport exactly, so the page itself never scrolls. */
+.auth-screen {
+  display: grid;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .auth-screen {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Aside (large screens only) */
+
+.auth-aside {
+  position: relative;
+  display: none;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  background: var(--surface-solid);
+}
+
+@media (min-width: 1024px) {
+  .auth-aside {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: var(--space-10);
+  }
+}
+
+.auth-aside > * {
+  position: relative;
+}
+
+.auth-aside .logo {
+  width: fit-content;
+}
+
+.auth-aside__dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at center, #000, transparent 75%);
+  pointer-events: none;
+}
+
+.auth-aside__orb {
+  position: absolute;
+  pointer-events: none;
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-aside__orb span {
+  display: block;
+  border-radius: 50%;
+  filter: blur(64px);
+  animation: auth-float 9s ease-in-out infinite alternate;
+}
+
+.auth-aside__orb--a {
+  top: -10rem;
+  left: -10rem;
+}
+
+.auth-aside__orb--a span {
+  width: 30rem;
+  height: 30rem;
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.auth-aside__orb--b {
+  right: -10rem;
+  bottom: -12rem;
+}
+
+.auth-aside__orb--b span {
+  width: 26rem;
+  height: 26rem;
+  background: color-mix(in srgb, var(--chart-3) 16%, transparent);
+  animation-delay: -4s;
+}
+
+/* The orbs swap corners when the mode changes. */
+.auth-aside--shifted .auth-aside__orb--a {
+  transform: translate(22rem, 60vh);
+}
+
+.auth-aside--shifted .auth-aside__orb--b {
+  transform: translate(-18rem, -55vh);
+}
+
+.auth-aside__copy {
+  max-width: 28rem;
+}
+
+.auth-aside__eyebrow {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.auth-aside__headline {
+  margin-top: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-4xl);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink);
+}
+
+.auth-aside__accent {
+  color: var(--accent-text);
+}
+
+/* Split scene: a bill on the left, four friends on the right, money flowing between them. */
+
+.split-scene {
+  position: relative;
+  width: 400px;
+  height: 196px;
+  margin-top: var(--space-6);
+  animation: auth-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both 0.2s;
+}
+
+.split-scene__lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.split-scene__lines path {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 6;
+  animation: scene-dash 1s linear infinite;
+}
+
+.split-scene__coin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 800;
+  offset-rotate: 0deg;
+  opacity: 0;
+  /* Three coins per path, evenly spaced; negative delays start the stream mid-flow. */
+  animation: coin-flow 2.1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation-delay: calc(var(--k) * -0.7s + var(--i) * -0.25s);
+}
+
+.split-scene__bill {
+  position: absolute;
+  top: 23px;
+  left: 0;
+  z-index: 2;
+  width: 172px;
+  height: 150px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-lg);
+  animation: scene-bob 5s ease-in-out infinite alternate;
+}
+
+.split-scene__bill-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-70);
+}
+
+.split-scene__bill-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--cat-dining);
+  color: #fff;
+}
+
+.split-scene__bill-amount {
+  margin-top: 10px;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.split-scene__bill-meta {
+  font-size: var(--text-xs);
+  color: var(--ink-60);
+}
+
+.split-scene__segments {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.split-scene__segments span {
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--control-line);
+}
+
+.split-scene__status {
+  display: grid;
+  margin-top: 8px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.split-scene__status > *,
+.split-scene__amount > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.split-scene__status-before {
+  color: var(--ink-60);
+}
+
+.split-scene__chip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  width: 172px;
+  height: 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-xs);
+  transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition-delay: calc(var(--i) * 70ms);
+}
+
+.split-scene__avatar {
+  display: grid;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--cat);
+  font-weight: 700;
+  color: #fff;
+}
+
+.split-scene__name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.split-scene__amount {
+  display: grid;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-weight: 700;
+}
+
+.split-scene__amount > * {
+  justify-self: end;
+}
+
+.split-scene__owes {
+  color: var(--negative-ink);
+}
+
+.split-scene__paid {
+  color: var(--positive-ink);
+}
+
+/* Create account: shares stream out, the bill drains and each friend lands on "owes ₹600". */
+
+.split-scene--register .split-scene__chip {
+  transform: translateX(var(--fan));
+}
+
+.split-scene--register .split-scene__lines path {
+  stroke: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.split-scene--register .split-scene__coin {
+  background: var(--primary);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 70%, transparent);
+  color: var(--on-primary);
+}
+
+.split-scene--register .split-scene__segments span {
+  background: var(--primary);
+  animation: split-segment 0.45s ease both;
+  animation-delay: calc(0.3s + var(--i) * 0.25s);
+}
+
+.split-scene--register .split-scene__bill {
+  animation:
+    scene-bob 5s ease-in-out infinite alternate,
+    bill-pulse 0.5s ease 0.1s;
+}
+
+.split-scene--register .split-scene__chip {
+  animation: chip-ring 0.7s ease both;
+  animation-delay: calc(0.55s + var(--i) * 0.25s);
+}
+
+.split-scene--register .split-scene__owes {
+  animation: label-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(0.55s + var(--i) * 0.25s);
+}
+
+.split-scene--register .split-scene__paid {
+  opacity: 0;
+}
+
+.split-scene--register .split-scene__status-before {
+  animation: label-out 0.3s ease both 1.5s;
+}
+
+.split-scene--register .split-scene__status-after {
+  color: var(--accent-text);
+  animation: label-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both 1.55s;
+}
+
+/* Log in: payments stream back, each friend ticks to settled and the bill fills up. */
+
+.split-scene--login .split-scene__lines path {
+  stroke: color-mix(in srgb, var(--positive) 45%, transparent);
+  animation-direction: reverse;
+}
+
+.split-scene--login .split-scene__coin {
+  background: var(--positive);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--positive) 60%, transparent);
+  color: #fff;
+  animation-direction: reverse;
+}
+
+.split-scene--login .split-scene__segments span {
+  animation: settle-segment 0.5s ease both;
+  animation-delay: calc(0.55s + var(--i) * 0.3s);
+}
+
+.split-scene--login .split-scene__bill {
+  animation:
+    scene-bob 5s ease-in-out infinite alternate,
+    bill-pulse-settled 0.5s ease 1.65s;
+}
+
+.split-scene--login .split-scene__owes {
+  animation: label-out 0.3s ease both;
+  animation-delay: calc(0.3s + var(--i) * 0.3s);
+}
+
+.split-scene--login .split-scene__paid {
+  animation: label-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(0.35s + var(--i) * 0.3s);
+}
+
+.split-scene--login .split-scene__status-before {
+  animation: label-out 0.3s ease both 1.6s;
+}
+
+.split-scene--login .split-scene__status-after {
+  color: var(--positive-ink);
+  animation: label-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both 1.65s;
+}
+
+.auth-aside__list {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  font-size: var(--text-sm);
+  color: var(--ink-70);
+}
+
+.auth-aside__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.auth-aside__icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--primary-15);
+  color: var(--accent-text);
+}
+
+.auth-aside__note {
+  max-width: 28rem;
+  font-size: var(--text-xs);
+  color: var(--ink-60);
+}
+
+/* Form column */
+
+.auth-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: max(3.5rem, calc(50dvh - 21rem)) var(--space-5) var(--space-5);
+  overflow-y: auto;
+}
+
+@media (min-width: 640px) {
+  .auth-main {
+    padding-inline: var(--space-10);
+  }
+}
+
+@media (min-width: 1024px) {
+  .auth-main {
+    padding-top: max(2rem, calc(50dvh - 21rem));
+  }
+}
+
+.auth-main__toggle {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+}
+
+.auth-main__inner {
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+}
+
+.auth-main__logo {
+  margin-bottom: var(--space-5);
+}
+
+@media (min-width: 1024px) {
+  .auth-main__logo {
+    display: none;
+  }
+}
+
+.auth-main__legal {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  font-size: var(--text-xs);
+  color: var(--ink-60);
+}
+
+.auth-main__legal a {
+  color: inherit;
+  transition: color var(--transition);
+}
+
+.auth-main__legal a:hover {
+  color: var(--ink);
+}
+
+/* Tabs: a pill that stretches like liquid between the two options */
+
+.auth-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: var(--space-6);
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--subtle);
+}
+
+.auth-tabs__pill {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--primary) 70%, transparent);
+}
+
+.auth-tabs__tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-60);
+  cursor: pointer;
+  transition: color 0.3s ease 0.1s;
+}
+
+.auth-tabs__tab:hover {
+  color: var(--ink);
+}
+
+.auth-tabs__tab {
+  white-space: nowrap;
+}
+
+/* Very narrow phones: drop the tab icons so "Create account" stays on one line. */
+@media (max-width: 359px) {
+  .auth-tabs__tab {
+    padding: 0 var(--space-2);
+  }
+
+  .auth-tabs__tab svg {
+    display: none;
+  }
+}
+
+.auth-tabs__tab.is-selected {
+  color: var(--on-primary);
+}
+
+.auth-tabs__tab:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Panels: the outgoing form sinks away while the new one rises in, and the card glides to the new height */
+
+.auth-panels {
+  margin: -0.375rem;
+  padding: 0.375rem;
+  overflow: hidden;
+}
+
+.auth-panels__track {
+  position: relative;
+  transition: height 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-exit {
+  position: absolute;
+  inset: 0 0 auto;
+  animation: auth-sink 0.3s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.auth-form__head {
+  margin-bottom: var(--space-6);
+}
+
+.auth-form__title {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink);
+}
+
+.auth-form__subtitle {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  color: var(--ink-70);
+  animation: auth-fade 0.6s ease both 0.15s;
+}
+
+.auth-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+/* Field metrics match FitSphere: 6px label gap, 36px inputs on the page colour. */
+.auth-form .field > * + * {
+  margin-top: 0.375rem;
+}
+
+.auth-form .field__label {
+  line-height: 1.25rem;
+}
+
+.auth-form .control {
+  height: 2.25rem;
+  padding-block: 0;
+  background: var(--paper);
+}
+
+.auth-form .password-control__toggle {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.auth-form__terms {
+  font-size: var(--text-sm);
+  color: var(--ink-70);
+}
+
+.auth-form__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.auth-form__options .check-option {
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.auth-form__options .check-option .checkbox {
+  margin-top: 0;
+}
+
+.auth-form__forgot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--text-sm);
+  color: var(--ink-60);
+  transition: color var(--transition);
+}
+
+.auth-form__forgot:hover {
+  color: var(--accent-text);
+}
+
+/* The Google button adds ~80px; on short screens tighten spacing then so the form still fits without scrolling. */
+@media (max-height: 760px) {
+  .auth-main:has(.google-button) .auth-tabs,
+  .auth-main:has(.google-button) .auth-form__head {
+    margin-bottom: var(--space-4);
+  }
+
+  .auth-main:has(.google-button) .auth-form__fields {
+    gap: 0.625rem;
+  }
+
+  .auth-main:has(.google-button) .auth-main__legal {
+    margin-top: var(--space-3);
+  }
+}
+
+/* Inputs with a leading icon that lights up on focus */
+
+.icon-control {
+  position: relative;
+}
+
+.control.control--icon {
+  padding-left: 2.25rem;
+}
+
+.field-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  color: var(--ink-60);
+  transform: translateY(-50%);
+  pointer-events: none;
+  transition: color var(--transition);
+}
+
+.control--icon:focus + .field-icon {
+  color: var(--accent-text);
+}
+
+/* Entrance animations */
+
+.auth-enter > * {
+  animation: auth-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.auth-enter > :nth-child(2) { animation-delay: 45ms; }
+.auth-enter > :nth-child(3) { animation-delay: 90ms; }
+.auth-enter > :nth-child(4) { animation-delay: 135ms; }
+.auth-enter > :nth-child(5) { animation-delay: 180ms; }
+.auth-enter > :nth-child(6) { animation-delay: 225ms; }
+.auth-enter > :nth-child(7) { animation-delay: 270ms; }
+.auth-enter > :nth-child(n + 8) { animation-delay: 315ms; }
+
+.reveal-word {
+  display: inline-block;
+  animation: auth-word 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+
+.auth-pop {
+  animation: auth-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.auth-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.auth-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+
+.auth-shine:hover::after {
+  transform: translateX(120%);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--dir, 1) * 28px), 6px, 0);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes auth-sink {
+  to {
+    opacity: 0;
+    transform: translate3d(calc(var(--dir, 1) * -28px), 0, 0) scale(0.97);
+    filter: blur(6px);
+  }
+}
+
+@keyframes auth-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em) rotate(3deg);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes auth-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes auth-pop {
+  40% {
+    transform: scale(1.3) rotate(-10deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes scene-dash {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+@keyframes coin-flow {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  28%,
+  82% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes split-segment {
+  to {
+    opacity: 0.18;
+    transform: scaleY(0.6);
+  }
+}
+
+@keyframes settle-segment {
+  from {
+    background: var(--control-line);
+  }
+  50% {
+    background: var(--positive);
+    transform: scaleY(1.6);
+  }
+  to {
+    background: var(--positive);
+    transform: none;
+  }
+}
+
+@keyframes bill-pulse {
+  50% {
+    scale: 1.05;
+  }
+}
+
+@keyframes bill-pulse-settled {
+  50% {
+    scale: 1.05;
+  }
+}
+
+@keyframes chip-ring {
+  40% {
+    box-shadow: 0 0 0 4px var(--primary-30);
+  }
+}
+
+@keyframes label-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.8);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes label-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes scene-bob {
+  from {
+    transform: translateY(-4px) rotate(-1deg);
+  }
+  to {
+    transform: translateY(4px) rotate(1deg);
+  }
+}
+
+@keyframes auth-float {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2rem, -1.5rem, 0) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-enter > *,
+  .reveal-word,
+  .auth-pop,
+  .auth-form__subtitle,
+  .auth-aside__orb span,
+  .split-scene,
+  .split-scene__bill,
+  .split-scene__lines path {
+    animation: none;
+  }
+
+  .split-scene__coin {
+    display: none;
+  }
+
+  .split-scene__chip {
+    transition: none;
+  }
+
+  /* Without motion, show each story's end state. */
+  .split-scene * {
+    animation: none !important;
+  }
+
+  .split-scene--register .split-scene__segments span,
+  .split-scene--register .split-scene__status-before,
+  .split-scene--login .split-scene__owes,
+  .split-scene--login .split-scene__status-before {
+    opacity: 0;
+  }
+
+  .split-scene--login .split-scene__segments span {
+    background: var(--positive);
+  }
+
+  .auth-exit {
+    display: none;
+  }
+
+  .auth-tabs__pill,
+  .auth-panels__track,
+  .auth-aside__orb {
+    transition: none !important;
+  }
+}

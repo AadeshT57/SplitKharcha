@@ -92,7 +92,7 @@ export function AdminDashboardPage() {
                   <div>
                     <dt>Status</dt>
                     <dd>
-                      <Badge tone={health.data.status === 'ok' ? 'green' : 'red'}>{health.data.status === 'ok' ? 'Healthy' : 'Degraded'}</Badge>
+                      <Badge tone={health.data.status === 'ok' ? 'positive' : 'negative'}>{health.data.status === 'ok' ? 'Healthy' : 'Degraded'}</Badge>
                     </dd>
                   </div>
                   <Row label="Database" value={`${health.data.database} · ${health.data.databaseLatencyMs} ms`} />
@@ -115,7 +115,7 @@ export function AdminDashboardPage() {
                     <Link to={`/admin/users/${u.id}`} className="list-item list-item--tight">
                       <span className="min-w-0 text-sm">
                         <span className="item-title">{u.name}</span>
-                        <span className="caption truncate">{u.email}</span>
+                        <span className="caption break-words">{u.email}</span>
                       </span>
                       <span className="row text-xs muted">
                         <Badge tone={statusTone(u.status)}>{titleCase(u.status)}</Badge>

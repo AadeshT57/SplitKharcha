@@ -99,7 +99,7 @@ export function GroupDetailPage() {
           <div className="row">
             <h1 className="page-title">{group.name}</h1>
             {archived && <Badge>Archived</Badge>}
-            {isOwner && <Badge tone="gold">Owner</Badge>}
+            {isOwner && <Badge tone="primary">Owner</Badge>}
             <Badge>{group.currency}</Badge>
           </div>
           {group.description && <p className="page-description">{group.description}</p>}
@@ -108,7 +108,7 @@ export function GroupDetailPage() {
             {group.members.length === 1 ? '' : 's'}
           </p>
         </div>
-        <div className="row">
+        <div className="row group-header__actions">
           {!archived && (
             <>
               <Button onClick={() => setAddingExpense(true)}>

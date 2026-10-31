@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, EmptyState, ErrorState, Field, Input, Money, PaginationControls, Select, Spinner } from '../../../components/ui';
+import { Badge, Button, CategoryBadge, EmptyState, ErrorState, Field, Input, Money, PaginationControls, Select, Spinner } from '../../../components/ui';
 import { toQuery } from '../../../lib/api';
 import { formatDate, formatMoney, parseAmount, titleCase } from '../../../lib/format';
 import { EXPENSE_CATEGORIES, type Expense, type GroupDetail, type Pagination, type SplitType } from '../../../lib/types';
@@ -141,12 +141,12 @@ export function ExpensesTab({ group, refreshKey }: { group: GroupDetail; refresh
               <li key={e.id}>
                 <Link to={`/app/groups/${group.id}/expenses/${e.id}`} className="list-item list-item--nowrap">
                   <span className="min-w-0">
-                    <span className="item-title truncate">{e.description}</span>
+                    <span className="item-title break-words">{e.description}</span>
                     <span className="item-meta">
                       <span>{formatDate(e.expenseDate)}</span>
                       <span>· {e.paidBy.name} paid</span>
-                      {e.category && <Badge>{titleCase(e.category)}</Badge>}
-                      {e.splitType !== 'EQUAL' && <Badge tone="gold">{SPLIT_SHORT[e.splitType]}</Badge>}
+                      {e.category && <CategoryBadge category={e.category} />}
+                      {e.splitType !== 'EQUAL' && <Badge tone="accent">{SPLIT_SHORT[e.splitType]}</Badge>}
                       {e.foreign && <Badge>{e.foreign.currency}</Badge>}
                       {e.recurringExpenseId && <Badge>Repeating</Badge>}
                       {e.attachmentCount > 0 && <span title="Receipts">📎 {e.attachmentCount}</span>}

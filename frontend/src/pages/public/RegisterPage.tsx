@@ -1,11 +1,12 @@
+import { Lock, Mail, ShieldCheck, User, UserPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { GoogleSignInButton } from '../../components/GoogleSignIn';
 import { Alert, Button, PasswordField, TextField } from '../../components/ui';
-import { AuthCard } from '../../layouts/PublicLayout';
+import { RevealText } from '../../components/RevealText';
 import { ApiError, api } from '../../lib/api';
 
-export function RegisterPage() {
+export function RegisterForm() {
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -57,21 +58,33 @@ export function RegisterPage() {
 
   if (done) {
     return (
-      <AuthCard title="Check your inbox" subtitle={`We’ve sent a verification link to ${form.email}.`}>
-        <div className="stack">
+      <div className="auth-form">
+        <header className="auth-form__head">
+          <h1 className="auth-form__title">
+          <RevealText parts={[{ text: 'Check your inbox' }]} />
+        </h1>
+          <p className="auth-form__subtitle">We’ve sent a verification link to {form.email}.</p>
+        </header>
+        <div className="auth-form__fields auth-enter">
           <Alert tone="success">{done}</Alert>
           <p className="text-sm muted">The verification link expires in 24 hours. You can log in now and verify later.</p>
           <Link to="/login" className="btn btn--primary btn--block">
             Go to login
           </Link>
         </div>
-      </AuthCard>
+      </div>
     );
   }
 
   return (
-    <AuthCard title="Create your account" subtitle="Start splitting expenses with your group in minutes.">
-      <form onSubmit={onSubmit} className="stack" noValidate>
+    <div className="auth-form">
+      <header className="auth-form__head">
+        <h1 className="auth-form__title">
+          <RevealText parts={[{ text: 'Create your account' }]} />
+        </h1>
+        <p className="auth-form__subtitle">Start splitting expenses with your group in minutes.</p>
+      </header>
+      <form onSubmit={onSubmit} className="auth-form__fields auth-enter" noValidate>
         {error && <Alert>{error}</Alert>}
         {emailTaken && (
           <Alert>
@@ -86,9 +99,11 @@ export function RegisterPage() {
             .
           </Alert>
         )}
-        <TextField label="Full name" autoComplete="name" value={form.name} onChange={set('name')} error={fieldErrors['name']} />
-        <TextField label="Email" type="email" autoComplete="email" value={form.email} onChange={set('email')} error={fieldErrors['email']} />
+        <GoogleSignInButton label="Sign up with Google" />
+        <TextField icon={User} placeholder="Aarav Sharma" label="Full name" autoComplete="name" value={form.name} onChange={set('name')} error={fieldErrors['name']} />
+        <TextField icon={Mail} placeholder="you@example.com" label="Email" type="email" autoComplete="email" value={form.email} onChange={set('email')} error={fieldErrors['email']} />
         <PasswordField
+          icon={Lock}
           label="Password"
           autoComplete="new-password"
           hint="At least 10 characters, with a letter and a number."
@@ -96,13 +111,9 @@ export function RegisterPage() {
           onChange={set('password')}
           error={fieldErrors['password']}
         />
-        <PasswordField label="Confirm password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} error={fieldErrors['confirm']} />
-        <Button type="submit" block loading={submitting}>
-          Create account
-        </Button>
-        <GoogleSignInButton label="Sign up with Google" />
-        <p className="text-center text-sm muted">
-          By creating an account, you agree to the{' '}
+        <PasswordField icon={ShieldCheck} label="Confirm password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} error={fieldErrors['confirm']} />
+        <p className="auth-form__terms">
+          By signing up, you agree to the{' '}
           <Link to="/terms" className="link">
             Terms of Use
           </Link>{' '}
@@ -112,13 +123,11 @@ export function RegisterPage() {
           </Link>
           .
         </p>
-        <p className="text-center text-sm muted">
-          Already have an account?{' '}
-          <Link to="/login" className="link">
-            Log in
-          </Link>
-        </p>
+        <Button type="submit" block loading={submitting} className="auth-shine">
+          {!submitting && <UserPlus size={16} aria-hidden="true" />}
+          Create account
+        </Button>
       </form>
-    </AuthCard>
+    </div>
   );
 }

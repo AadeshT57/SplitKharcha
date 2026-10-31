@@ -29,7 +29,7 @@ export function getThemeChoice(): ThemeChoice {
 function apply(choice: ThemeChoice) {
   const dark = choice === 'dark' || (choice === 'system' && media().matches);
   document.documentElement.dataset['theme'] = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f1614' : '#163a33');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b0b0c' : '#f7f7f5');
 }
 
 export function setThemeChoice(choice: ThemeChoice): void {

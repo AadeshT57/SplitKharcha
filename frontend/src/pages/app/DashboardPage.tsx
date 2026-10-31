@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { BarChart } from '../../components/BarChart';
 import { Card, EmptyState, ErrorState, Money, PageHeader, SectionTitle, Spinner, StatCard } from '../../components/ui';
+import { categoryColor } from '../../lib/categories';
 import { CurrencyContext } from '../../lib/currency';
 import { formatDate, formatMoney, formatMonth, titleCase } from '../../lib/format';
 import type { CustomerDashboard } from '../../lib/types';
@@ -76,7 +77,7 @@ export function DashboardPage() {
                   {data.groups.map((g) => (
                     <li key={g.id}>
                       <Link to={`/app/groups/${g.id}`} className="list-item list-item--nowrap">
-                        <span className="strong truncate">
+                        <span className="strong break-words">
                           {g.name} {g.archived && <span className="text-xs muted">(archived)</span>}
                         </span>
                         <span className="text-right text-sm">
@@ -100,7 +101,7 @@ export function DashboardPage() {
                     <li key={e.id}>
                       <Link to={`/app/groups/${e.groupId}/expenses/${e.id}`} className="list-item list-item--nowrap">
                         <span className="min-w-0">
-                          <span className="item-title truncate">{e.description}</span>
+                          <span className="item-title break-words">{e.description}</span>
                           <span className="caption">
                             {e.groupName} · {e.paidBy.name} paid · {formatDate(e.expenseDate)}
                           </span>
@@ -145,7 +146,7 @@ function CategoryBars({ items, format }: { items: CustomerDashboard['categoryBre
               </span>
             </div>
             <div className="bar" aria-hidden="true">
-              <div className="bar__fill" style={{ width: `${pct}%` }} />
+              <div className="bar__fill" style={{ width: `${pct}%`, background: categoryColor(item.category) }} />
             </div>
           </li>
         );

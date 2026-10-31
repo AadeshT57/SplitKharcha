@@ -15,7 +15,10 @@ body {
   min-height: 100dvh;
   font-family: var(--font-sans);
   font-size: var(--text-base);
+  font-feature-settings: "cv11", "ss01";
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background: var(--paper);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
@@ -260,14 +263,30 @@ fieldset {
   text-align: center;
 }
 .text-positive {
-  color: var(--moss);
+  color: var(--positive);
 }
 .text-negative {
-  color: var(--clay);
+  color: var(--negative);
 }
 .block {
   display: block;
 }
+.break-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A checkbox with its label text: keep the text beside the box even when it wraps. */
+label.row:has(> .checkbox) {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+label.row:has(> .checkbox) > .checkbox {
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+}
+
 .truncate {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -282,7 +301,7 @@ fieldset {
 
 .link {
   font-weight: 600;
-  color: var(--moss);
+  color: var(--accent-text);
 }
 .link:hover {
   text-decoration: underline;
@@ -294,9 +313,10 @@ fieldset {
 
 .section-title {
   font-family: var(--font-display);
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   font-weight: 600;
-  color: var(--accent-text);
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink);
 }
 
 .section-subtitle {
@@ -320,7 +340,7 @@ fieldset {
   gap: var(--space-1);
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--moss);
+  color: var(--accent-text);
 }
 .back-link:hover {
   text-decoration: underline;

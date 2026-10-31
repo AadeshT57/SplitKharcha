@@ -44,8 +44,10 @@ test('landing page section links scroll without adding #section to the address',
   const sections = page.getByRole('navigation', { name: 'Page sections' });
   for (const [label, id] of [
     ['Features', 'features'],
+    ['For professionals', 'professionals'],
     ['How it works', 'how-it-works'],
-    ['Security', 'security'],
+    ['Privacy', 'privacy'],
+    ['FAQ', 'faq'],
   ] as const) {
     await sections.getByRole('link', { name: label }).click();
     await expect(page.locator(`#${id}`)).toBeInViewport();
@@ -53,6 +55,15 @@ test('landing page section links scroll without adding #section to the address',
     expect(new URL(page.url()).hash).toBe('');
   }
   await expect(page).toHaveURL(/\/$/);
+});
+
+test('footer product links from another page open the landing section without a #section', async ({ page }) => {
+  await page.goto('/privacy');
+  await page.getByRole('navigation', { name: 'Product' }).getByRole('link', { name: 'FAQ' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#faq')).toBeInViewport();
+  expect(new URL(page.url()).hash).toBe('');
+  await expect(page.getByRole('contentinfo')).toContainText('Made in India');
 });
 
 test('a failed login gives a generic message', async ({ page }) => {
@@ -127,4 +138,52 @@ test('logging out ends the session on the server', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   const me = await page.request.get('/api/v1/auth/me');
   expect(me.status()).toBe(401);
+});
+
+test('log in and create account are tabs on one page, and switching keeps the address in sync', async ({ page }) => {
+  await page.goto('/login');
+  const tabs = page.getByRole('tablist', { name: 'Account access' });
+  await expect(tabs.getByRole('tab', { name: 'Log in' })).toHaveAttribute('aria-selected', 'true');
+
+  await tabs.getByRole('tab', { name: 'Create account' }).click();
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await expect(tabs.getByRole('tab', { name: 'Create account' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Email')).toHaveCount(1);
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await expect(tabs.getByRole('tab', { name: 'Log in' })).toBeFocused();
+});
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+]) {
+  test(`log in and create account fit without scrolling at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    for (const path of ['/login', '/register']) {
+      await page.goto(path);
+      await expect(page.getByRole('button', { name: path === '/login' ? 'Log in' : 'Create account' })).toBeVisible();
+      const overflow = await page.evaluate(() => {
+        const main = document.querySelector('.auth-main')!;
+        return Math.max(document.documentElement.scrollHeight - window.innerHeight, main.scrollHeight - main.clientHeight);
+      });
+      expect(overflow, path).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+test('footer Contact opens a contact page that shows the email without a mailto link', async ({ page }) => {
+  await page.goto('/privacy');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Contact' }).click();
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(page.getByRole('heading', { name: 'Contact us' })).toBeVisible();
+  await expect(page.getByText('support@splitkharcha.com')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy email address' })).toBeVisible();
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+
+  await page.goto('/privacy');
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
 });

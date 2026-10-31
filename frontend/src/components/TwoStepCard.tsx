@@ -148,7 +148,7 @@ export function TwoStepCard() {
           <h2 className="section-title row">
             <ShieldCheck size={20} aria-hidden="true" /> Two-step verification
           </h2>
-          {s && (s.enabled ? <Badge tone="green">On</Badge> : <Badge>Off</Badge>)}
+          {s && (s.enabled ? <Badge tone="positive">On</Badge> : <Badge>Off</Badge>)}
         </div>
         {status.loading && !s && <Spinner small label="Loading…" />}
         {notice && <Alert tone="success">{notice}</Alert>}

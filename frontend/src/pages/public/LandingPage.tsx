@@ -1,7 +1,10 @@
 import {
   ArrowRight,
-  BadgeCheck,
+  Building2,
+  CalendarDays,
+  Check,
   CheckCircle2,
+  ChevronDown,
   FileDown,
   Globe,
   HandCoins,
@@ -10,6 +13,7 @@ import {
   LayoutDashboard,
   LockKeyhole,
   type LucideIcon,
+  Plane,
   QrCode,
   Receipt,
   ReceiptText,
@@ -19,10 +23,12 @@ import {
   Sparkles,
   Split,
   UserRound,
+  UserX,
   UsersRound,
   WifiOff,
 } from 'lucide-react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { LogoMark } from '../../layouts/shared';
 import { CURRENCY_CODES } from '../../lib/format';
 
@@ -43,12 +49,42 @@ const STEPS: Array<{ icon: LucideIcon; title: string; body: string }> = [
   { icon: HandCoins, title: 'Settle up', body: 'Follow the suggested repayments and mark them done.' },
 ];
 
-const SECURITY: Array<{ icon: LucideIcon; title: string; body: string }> = [
-  { icon: LockKeyhole, title: 'Private groups', body: 'Only members can see a group, and the server checks it on every request.' },
-  { icon: KeyRound, title: 'Strong sign-in', body: 'Argon2id password hashing, revocable sessions and alerts for unusual activity.' },
-  { icon: BadgeCheck, title: 'Audited admin access', body: 'Administrators can’t browse your finances without a recorded, specific reason.' },
-  { icon: Landmark, title: 'No bank access', body: 'SplitKharcha is a ledger. It never holds or moves your money.' },
+const AUDIENCES: Array<{ icon: LucideIcon; title: string; points: string[] }> = [
+  {
+    icon: Plane,
+    title: 'Trip organisers',
+    points: ['Log costs in any currency; they convert to the group’s currency', 'Attach the bill or ticket to every expense', 'Share a printable PDF report when the trip ends'],
+  },
+  {
+    icon: Building2,
+    title: 'Flat & PG managers',
+    points: ['Rent and utilities added automatically every month', 'UPI links with the amount and payee filled in', 'Repayments count only once the recipient confirms them'],
+  },
+  {
+    icon: CalendarDays,
+    title: 'Event & team organisers',
+    points: ['Split by exact amounts, percentages, shares or items', 'Export every expense to CSV for your own records', 'A full activity history of who added or changed what'],
+  },
 ];
+
+const PRIVACY_POINTS: Array<{ icon: LucideIcon; title: string; body: string }> = [
+  { icon: LockKeyhole, title: 'Only your group sees it', body: 'Expenses, balances and receipts are visible to group members only — checked on the server for every request.' },
+  { icon: UserX, title: 'Not even administrators', body: 'Administrators manage accounts and platform health. They cannot open your groups, expenses or repayments.' },
+  { icon: KeyRound, title: 'Protected sign-in', body: 'Argon2id-hashed passwords, sessions you can sign out anywhere, and optional two-step verification.' },
+  { icon: Landmark, title: 'No bank access', body: 'SplitKharcha is a ledger. It never asks for bank details and never holds or moves your money.' },
+];
+
+const FAQS: Array<{ q: string; a: string }> = [
+  { q: 'Is SplitKharcha free?', a: 'Yes. Creating groups, adding expenses, settling up and exporting reports cost nothing.' },
+  { q: 'Does SplitKharcha move money or need my bank details?', a: 'No. It records who paid and who owes. You repay each other however you like — cash, UPI or bank transfer — and mark it done.' },
+  { q: 'How do UPI repayments work?', a: 'Tap “Pay via UPI” and your UPI app opens with the payee and amount filled in. After paying, record it; the balance updates once the person you paid confirms they received it.' },
+  { q: 'Can a group use more than one currency?', a: `Yes. Each group has a main currency, and you can log expenses in any of ${CURRENCY_CODES.length} currencies. They are converted at today’s rate, which you can adjust.` },
+  { q: 'Who can see my groups and expenses?', a: 'Only the members of each group. Administrators cannot open your groups, expenses or repayments.' },
+  { q: 'Does it work without internet?', a: 'Install it from your browser like an app. Your latest balances stay readable offline; adding expenses needs a connection.' },
+  { q: 'Can I export my data or delete my account?', a: 'Yes. Download a copy of your data or delete your account from your profile at any time.' },
+];
+
+const SECTION_IDS = ['features', 'professionals', 'how-it-works', 'privacy', 'faq'];
 
 const BALANCES = [
   { name: 'Asha', amount: 1000 },
@@ -61,6 +97,16 @@ const rupees = (n: number) => `₹${Math.abs(n).toLocaleString('en-IN')}.00`;
 
 export function LandingPage() {
   const { canRegister } = useOutletContext<{ canRegister: boolean }>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const target = (location.state as { section?: string } | null)?.section;
+
+  // Footer links on other pages send the section in router state, keeping `#id` out of the address bar.
+  useEffect(() => {
+    if (!target || !SECTION_IDS.includes(target)) return;
+    document.getElementById(target)?.scrollIntoView({ block: 'start' });
+    navigate('.', { replace: true, state: null });
+  }, [target, navigate]);
 
   return (
     <div className="lp">
@@ -139,7 +185,35 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section id="how-it-works" className="lp-section lp-section--tinted">
+      <section id="professionals" className="lp-section lp-section--tinted">
+        <div className="lp-section__head">
+          <p className="lp-eyebrow">For professionals</p>
+          <h2 className="lp-section__title">Keeping the books for a group?</h2>
+          <p className="lp-section__lead">If you’re the one who books the villa, collects the rent or settles the event bills, SplitKharcha does the tracking for you.</p>
+        </div>
+        <div className="lp-audiences">
+          {AUDIENCES.map(({ icon: Icon, title, points }) => (
+            <article key={title} className="lp-audience">
+              <div className="lp-audience__head">
+                <span className="lp-icon-tile" aria-hidden="true">
+                  <Icon size={20} />
+                </span>
+                <h3 className="lp-feature__title">{title}</h3>
+              </div>
+              <ul className="lp-audience__points">
+                {points.map((p) => (
+                  <li key={p}>
+                    <Check size={16} aria-hidden="true" />
+                    {p}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="how-it-works" className="lp-section">
         <div className="lp-section__head">
           <p className="lp-eyebrow">How it works</p>
           <h2 className="lp-section__title">Three steps to even</h2>
@@ -160,18 +234,22 @@ export function LandingPage() {
         </ol>
       </section>
 
-      <section id="security" className="lp-security">
-        <div className="lp-security__inner">
-          <div className="lp-security__intro">
+      <section id="privacy" className="lp-privacy">
+        <div className="lp-privacy__inner">
+          <div className="lp-privacy__intro">
             <span className="lp-icon-tile lp-icon-tile--gold lp-icon-tile--large" aria-hidden="true">
               <ShieldCheck size={24} />
             </span>
             <h2 className="lp-section__title">Private by design</h2>
             <p>Money between friends is personal. SplitKharcha is built so that only the people in a group ever see it.</p>
+            <Link to="/privacy" className="lp-privacy__link">
+              Read our Privacy Policy
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
           </div>
-          <div className="lp-security__grid">
-            {SECURITY.map(({ icon: Icon, title, body }) => (
-              <div key={title} className="lp-security__item">
+          <div className="lp-privacy__grid">
+            {PRIVACY_POINTS.map(({ icon: Icon, title, body }) => (
+              <div key={title} className="lp-privacy__item">
                 <Icon size={20} aria-hidden="true" />
                 <div>
                   <h3>{title}</h3>
@@ -180,6 +258,24 @@ export function LandingPage() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section id="faq" className="lp-section">
+        <div className="lp-section__head">
+          <p className="lp-eyebrow">FAQ</p>
+          <h2 className="lp-section__title">Questions, answered</h2>
+        </div>
+        <div className="lp-faq">
+          {FAQS.map(({ q, a }) => (
+            <details key={q} className="lp-faq__item">
+              <summary>
+                {q}
+                <ChevronDown size={18} aria-hidden="true" />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
         </div>
       </section>
 
@@ -234,7 +330,7 @@ function AppPreview() {
           <div className="lp-preview__content">
             <div className="lp-preview__title">
               <strong>Goa Trip</strong>
-              <span className="badge badge--gold">Owner</span>
+              <span className="badge badge--primary">Owner</span>
               <span className="badge badge--neutral">INR</span>
             </div>
             <div className="lp-preview__stats">

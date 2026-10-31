@@ -46,11 +46,11 @@ export function RecurringTab({ group, refreshKey, onChanged, onAdd }: { group: G
         {data.recurring.map((r) => (
           <li key={r.id} className="list-item">
             <span className="min-w-0">
-              <span className="item-title truncate">{r.description}</span>
+              <span className="item-title break-words">{r.description}</span>
               <span className="item-meta">
                 <span>{r.frequency === 'WEEKLY' ? 'Every week' : 'Every month'}</span>
                 <span>· {r.paidBy.name} pays</span>
-                {r.active ? <Badge tone="green">Next {formatDate(r.nextRunOn)}</Badge> : <Badge>Paused</Badge>}
+                {r.active ? <Badge tone="positive">Next {formatDate(r.nextRunOn)}</Badge> : <Badge>Paused</Badge>}
                 {r.endDate && <span>· until {formatDate(r.endDate)}</span>}
                 <span>· {r.generatedCount} added so far</span>
               </span>

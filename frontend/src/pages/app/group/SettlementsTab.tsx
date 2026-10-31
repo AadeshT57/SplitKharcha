@@ -17,8 +17,8 @@ const METHOD_PHRASES: Record<PaymentMethod, string> = {
 const methodPhrase = (s: Settlement) => METHOD_PHRASES[s.method];
 
 function StatusBadge({ s }: { s: Settlement }) {
-  if (s.status === 'PENDING') return <Badge tone="gold">Awaiting {s.toUser.name.split(' ')[0]}</Badge>;
-  if (s.status === 'REJECTED') return <Badge tone="red">Not received</Badge>;
+  if (s.status === 'PENDING') return <Badge tone="warning">Awaiting {s.toUser.name.split(' ')[0]}</Badge>;
+  if (s.status === 'REJECTED') return <Badge tone="negative">Not received</Badge>;
   return null;
 }
 

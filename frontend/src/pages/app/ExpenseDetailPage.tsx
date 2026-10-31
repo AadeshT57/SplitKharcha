@@ -2,10 +2,10 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { Alert, Badge, Button, Card, ConfirmDialog, ErrorState, Modal, Money, SectionTitle, Spinner } from '../../components/ui';
+import { Alert, Badge, Button, CategoryBadge, Card, ConfirmDialog, ErrorState, Modal, Money, SectionTitle, Spinner } from '../../components/ui';
 import { CurrencyContext } from '../../lib/currency';
 import { api, errorMessage } from '../../lib/api';
-import { formatDate, formatDateTime, formatMoney, formatPercent, titleCase } from '../../lib/format';
+import { formatDate, formatDateTime, formatMoney, formatPercent } from '../../lib/format';
 import type { Expense, GroupDetail, SplitType } from '../../lib/types';
 import { useApi } from '../../lib/useApi';
 import { CommentsCard, ReceiptsCard } from './ExpenseExtras';
@@ -56,8 +56,8 @@ export function ExpenseDetailPage() {
           <h1 className="page-title">{expense.description}</h1>
           <div className="row page-meta">
             <span>{formatDate(expense.expenseDate)}</span>
-            {expense.category && <Badge>{titleCase(expense.category)}</Badge>}
-            <Badge tone="gold">{SPLIT_BADGES[expense.splitType]}</Badge>
+            {expense.category && <CategoryBadge category={expense.category} />}
+            <Badge tone="accent">{SPLIT_BADGES[expense.splitType]}</Badge>
             {expense.recurringExpenseId && <Badge>Repeating</Badge>}
           </div>
         </div>

@@ -7,9 +7,9 @@ import { type ThemeChoice, setThemeChoice, useThemeChoice } from '../lib/theme';
 export function LogoMark() {
   return (
     <svg aria-hidden="true" className="logo__mark" viewBox="0 0 32 32" fill="none">
-      <rect width="32" height="32" rx="8" fill="#163A33" />
-      <circle cx="13" cy="16" r="6.5" stroke="#E7C37A" strokeWidth="2" />
-      <circle cx="19" cy="16" r="6.5" stroke="#F4EFE6" strokeWidth="2" />
+      <rect width="32" height="32" rx="8" fill="#121212" />
+      <circle cx="13" cy="16" r="6.5" stroke="#CCFF00" strokeWidth="2" />
+      <circle cx="19" cy="16" r="6.5" stroke="#FFFFFF" strokeWidth="2" />
     </svg>
   );
 }

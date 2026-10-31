@@ -108,7 +108,7 @@ export function GroupReportPage() {
           {data.expenses.length === 0 ? (
             <p className="text-sm muted">No expenses.</p>
           ) : (
-            <table className="table">
+            <table className="table table--stack">
               <thead>
                 <tr>
                   <th scope="col">Date</th>
@@ -125,11 +125,13 @@ export function GroupReportPage() {
               <tbody>
                 {data.expenses.map((e) => (
                   <tr key={e.id}>
-                    <td>{formatDate(e.expenseDate)}</td>
-                    <td>{e.description}</td>
-                    <td>{e.paidByName}</td>
-                    <td className="report__optional">{e.category ? titleCase(e.category) : '—'}</td>
-                    <td className="num-cell">
+                    <td data-label="Date">{formatDate(e.expenseDate)}</td>
+                    <td data-label="Description">{e.description}</td>
+                    <td data-label="Paid by">{e.paidByName}</td>
+                    <td data-label="Category" className="report__optional">
+                      {e.category ? titleCase(e.category) : '—'}
+                    </td>
+                    <td data-label="Amount" className="num-cell">
                       <Money paise={e.amountPaise} />
                     </td>
                   </tr>
@@ -142,7 +144,7 @@ export function GroupReportPage() {
         {data.settlements.length > 0 && (
           <section className="report__section">
             <h2 className="section-title">Repayments</h2>
-            <table className="table">
+            <table className="table table--stack">
               <thead>
                 <tr>
                   <th scope="col">Date</th>
@@ -156,10 +158,10 @@ export function GroupReportPage() {
               <tbody>
                 {data.settlements.map((s) => (
                   <tr key={s.id}>
-                    <td>{formatDate(s.settledOn)}</td>
-                    <td>{s.fromName}</td>
-                    <td>{s.toName}</td>
-                    <td className="num-cell">
+                    <td data-label="Date">{formatDate(s.settledOn)}</td>
+                    <td data-label="From">{s.fromName}</td>
+                    <td data-label="To">{s.toName}</td>
+                    <td data-label="Amount" className="num-cell">
                       <Money paise={s.amountPaise} />
                     </td>
                   </tr>

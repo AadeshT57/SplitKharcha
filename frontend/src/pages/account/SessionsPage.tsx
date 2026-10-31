@@ -66,7 +66,7 @@ export function SessionsPage() {
                 <li key={s.id} className="list-item">
                   <span className="text-sm">
                     <span className="row strong">
-                      {describeUserAgent(s.userAgent)} {s.current && <Badge tone="green">This device</Badge>}
+                      {describeUserAgent(s.userAgent)} {s.current && <Badge tone="positive">This device</Badge>}
                     </span>
                     <span className="caption">
                       {s.ipAddress ?? 'Unknown IP'} · signed in {formatDateTime(s.createdAt)} · last active {formatDateTime(s.lastActiveAt)}
