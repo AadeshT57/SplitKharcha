@@ -6,8 +6,8 @@ import { badRequest, conflict, forbidden, notFound, unauthorized } from '../../c
 import { authOf, requireAuth } from '../../common/middleware/auth.js';
 import { limiters } from '../../common/middleware/rateLimit.js';
 import { nameSchema, param, parseBody, passwordSchema } from '../../common/validation.js';
+import { runInBackground } from '../../lib/background.js';
 import { decryptSecret, encryptSecret } from '../../lib/crypto.js';
-import { logger } from '../../lib/logger.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { prisma } from '../../lib/prisma.js';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../../lib/totp.js';
@@ -89,7 +89,7 @@ accountRouter.post('/change-password', limiters.sensitive, async (req, res) => {
   });
 
   setSessionCookie(res, token, auth.sessionPersistent);
-  emailService.sendPasswordChanged(user.email).catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  runInBackground(emailService.sendPasswordChanged(user.email), 'Notification failed');
   res.json({ message: user.passwordHash ? 'Password changed. Other devices have been signed out.' : 'Password set. You can now also log in with it.' });
 });
 
@@ -155,7 +155,7 @@ accountRouter.post('/mfa/enable', limiters.sensitive, async (req, res) => {
     return codes;
   });
 
-  emailService.sendMfaChanged(auth.user.email, 'enabled').catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  runInBackground(emailService.sendMfaChanged(auth.user.email, 'enabled'), 'Notification failed');
   res.json({ recoveryCodes });
 });
 
@@ -184,7 +184,7 @@ accountRouter.post('/mfa/disable', limiters.sensitive, async (req, res) => {
     await audit({ action: AuditActions.MFA_DISABLED, actorId: auth.user.id, targetId: auth.user.id, req }, tx);
   });
 
-  emailService.sendMfaChanged(auth.user.email, 'disabled').catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  runInBackground(emailService.sendMfaChanged(auth.user.email, 'disabled'), 'Notification failed');
   res.json({ message: 'Two-step verification is off.' });
 });
 
@@ -200,7 +200,7 @@ accountRouter.post('/mfa/recovery-codes', limiters.sensitive, async (req, res) =
     return codes;
   });
 
-  emailService.sendMfaChanged(auth.user.email, 'codes-regenerated').catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  runInBackground(emailService.sendMfaChanged(auth.user.email, 'codes-regenerated'), 'Notification failed');
   res.json({ recoveryCodes });
 });
 
@@ -436,7 +436,7 @@ accountRouter.post('/delete', limiters.sensitive, async (req, res) => {
     return { groupsDeleted: soleMemberGroups.length };
   });
 
-  emailService.sendAccountDeleted(user.email).catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+  runInBackground(emailService.sendAccountDeleted(user.email), 'Notification failed');
   clearSessionCookie(res);
   res.json({ message: 'Your account has been deleted.', ...outcome });
 });

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 
 const CONTACT_EMAIL = 'support@splitkharcha.com';
 const OPERATOR = 'Aadesh Tawte';
-const LAST_UPDATED = '19 October 2026';
+const LAST_UPDATED = '31 October 2026';
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -70,7 +70,7 @@ export function PrivacyPage() {
           cannot see your groups, expenses, balances, repayments or receipts, and they can never see passwords or sign-in tokens.
         </li>
         <li>
-          <strong>Service providers</strong> that run the service for us, under their own security and privacy commitments: Render (application hosting),
+          <strong>Service providers</strong> that run the service for us, under their own security and privacy commitments: Vercel (application hosting),
           Neon (database hosting), Brevo (sending email) and, only if you choose it, Google (sign-in). Hosting and the database are located in Singapore,
           so your data is stored outside India.
         </li>

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AppError, badRequest, notFound } from '../../common/errors.js';
 import { authOf, membershipOf } from '../../common/middleware/auth.js';
 import { idParam } from '../../common/validation.js';
-import { logger } from '../../lib/logger.js';
+import { runInBackground } from '../../lib/background.js';
 import { prisma } from '../../lib/prisma.js';
 import { AuditActions, audit } from '../audit/audit.service.js';
 import { emailService } from '../email/email.service.js';
@@ -58,15 +58,16 @@ export async function sendPaymentReminder(req: Request, debtorId: string): Promi
     await tx.paymentReminder.create({ data: { groupId, fromUserId: auth.user.id, toUserId: debtorId, amountPaise: transfer.amountPaise } });
     await audit({ action: AuditActions.REMINDER_SENT, actorId: auth.user.id, targetId: debtorId, entityType: 'group', entityId: groupId, req }, tx);
   });
-  emailService
-    .sendPaymentReminder(debtor.user.email, {
+  runInBackground(
+    emailService.sendPaymentReminder(debtor.user.email, {
       debtorName: debtor.user.name,
       creditorName: auth.user.name,
       groupName: debtor.group.name,
       groupId,
       amountMinor: transfer.amountPaise,
       currency,
-    })
-    .catch((err: unknown) => logger.error({ err }, 'Reminder email failed'));
+    }),
+    'Reminder email failed',
+  );
   return { sent: true };
 }

@@ -6,7 +6,7 @@ import type { Attachment, ExpenseComment } from '../../lib/types';
 import { useApi } from '../../lib/useApi';
 
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 function formatSize(bytes: number) {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -22,7 +22,7 @@ export function ReceiptsCard({ base, canUpload, readOnly, onChanged }: { base: s
   async function upload(file: File) {
     setActionError(null);
     if (!ACCEPTED.includes(file.type)) return setActionError('Choose a JPEG, PNG or WebP photo, or a PDF.');
-    if (file.size > MAX_BYTES) return setActionError('Receipts can be at most 5 MB.');
+    if (file.size > MAX_BYTES) return setActionError('Receipts can be at most 4 MB.');
     setBusy(true);
     try {
       await api(`${base}/attachments`, { method: 'POST', file });

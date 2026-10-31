@@ -7,6 +7,7 @@ import { notFound, unauthorized } from '../../common/errors.js';
 import { issueCsrfToken } from '../../common/middleware/csrf.js';
 import { limiters } from '../../common/middleware/rateLimit.js';
 import { parseBody } from '../../common/validation.js';
+import { runInBackground } from '../../lib/background.js';
 import { decryptSecret, encryptSecret, generateToken, safeEqual } from '../../lib/crypto.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
@@ -213,7 +214,7 @@ googleRouter.get('/callback', limiters.oauth, async (req, res) => {
   }
 
   if (result.linked) {
-    emailService.sendGoogleLinked(identity.email).catch((err: unknown) => logger.error({ err }, 'Notification failed'));
+    runInBackground(emailService.sendGoogleLinked(identity.email), 'Notification failed');
   }
 
   const mfa = await prisma.user.findUniqueOrThrow({ where: { id: result.userId }, select: { mfaEnabledAt: true } });

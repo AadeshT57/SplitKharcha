@@ -2,10 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npm ci",
-  "buildCommand": "npm run build -w @splitkharcha/frontend",
+  "buildCommand": "npm run build",
   "outputDirectory": "frontend/dist",
+  "regions": ["sin1"],
+  "functions": {
+    "api/index.mjs": { "maxDuration": 60 }
+  },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://splitkharcha-api.onrender.com/api/:path*" },
+    { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

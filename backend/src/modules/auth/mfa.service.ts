@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import { AppError } from '../../common/errors.js';
 import { decryptSecret } from '../../lib/crypto.js';
-import { logger } from '../../lib/logger.js';
+import { runInBackground } from '../../lib/background.js';
 import { prisma, type Tx } from '../../lib/prisma.js';
 import { generateRecoveryCodes, hashRecoveryCode, normalizeRecoveryCode } from '../../lib/recoveryCodes.js';
 import { verifyTotp } from '../../lib/totp.js';
@@ -71,9 +71,7 @@ export async function verifySecondFactor(req: Request, user: MfaUser, factor: Se
       throw new AppError(401, 'MFA_INVALID', 'That recovery code is invalid or was already used');
     }
     await audit({ action: AuditActions.LOGIN_RECOVERY_CODE_USED, actorId: user.id, targetId: user.id, metadata: { remaining }, req });
-    emailService
-      .sendRecoveryCodeUsed(user.email, remaining)
-      .catch((err: unknown) => logger.error({ err }, 'Recovery code notification failed'));
+    runInBackground(emailService.sendRecoveryCodeUsed(user.email, remaining), 'Recovery code notification failed');
     return 'recovery';
   }
 

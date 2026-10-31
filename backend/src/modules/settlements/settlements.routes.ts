@@ -15,7 +15,7 @@ import {
   parseQuery,
   readIdempotencyKey,
 } from '../../common/validation.js';
-import { logger } from '../../lib/logger.js';
+import { runInBackground } from '../../lib/background.js';
 import { prisma } from '../../lib/prisma.js';
 import { AuditActions, audit } from '../audit/audit.service.js';
 import { emailService } from '../email/email.service.js';
@@ -82,7 +82,7 @@ function present(req: Request, s: SettlementWithRelations) {
 }
 
 function fireAndForget(promise: Promise<unknown>) {
-  promise.catch((err: unknown) => logger.error({ err }, 'Repayment notification failed'));
+  runInBackground(promise, 'Repayment notification failed');
 }
 
 settlementsRouter.get('/', async (req, res) => {

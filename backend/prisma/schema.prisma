@@ -3,7 +3,9 @@
 // Columns keep the historical *_paise names. Positive balance = member is owed money.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // rhel-openssl-3.0.x is the engine for Vercel's Node.js runtime (Amazon Linux 2023).
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -354,7 +356,7 @@ model ExpenseAttachment {
   contentType  String   @map("content_type")
   sizeBytes    Int      @map("size_bytes")
   sha256       String
-  // Stored in Postgres to avoid extra infrastructure; uploads are capped at 5 MB.
+  // Stored in Postgres to avoid extra infrastructure; uploads are capped at 4 MB.
   data         Bytes
   createdAt    DateTime @default(now()) @map("created_at")
 
@@ -455,4 +457,14 @@ model PlatformSetting {
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("platform_settings")
+}
+
+// Rate-limit counters shared by every API instance (serverless hosts run many short-lived copies).
+model RateLimit {
+  key     String   @id
+  hits    Int
+  resetAt DateTime @map("reset_at")
+
+  @@index([resetAt])
+  @@map("rate_limits")
 }

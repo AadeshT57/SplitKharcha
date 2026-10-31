@@ -8,6 +8,7 @@ import { issueCsrfToken } from '../../common/middleware/csrf.js';
 import { limiters } from '../../common/middleware/rateLimit.js';
 import { APP_PERMISSIONS } from '../../common/permissions.js';
 import { emailSchema, nameSchema, parseBody, passwordSchema } from '../../common/validation.js';
+import { runInBackground } from '../../lib/background.js';
 import { generateToken, hashToken } from '../../lib/crypto.js';
 import { logger } from '../../lib/logger.js';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../../lib/password.js';
@@ -47,7 +48,7 @@ function presentUser(user: AuthContext['user']) {
 }
 
 function fireAndForget(promise: Promise<unknown>) {
-  promise.catch((err: unknown) => logger.error({ err }, 'Background task failed'));
+  runInBackground(promise, 'Background task failed');
 }
 
 // ── CSRF bootstrap ────────────────────────────────────────────────────────────

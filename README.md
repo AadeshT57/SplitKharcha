@@ -98,7 +98,7 @@ SplitKharcha/
    | `backend/.env` | `NODE_ENV=production`, or any machine without `.env.local` (your server) | Production values; you never need to edit it to work locally |
    | `backend/.env.test` | Integration tests (gaps filled from `.env.local`, never from `.env`) | The `_test` database |
 
-   All three are git-ignored. Variables set in the host's real environment (Render, Railway, etc.) always win over files. The API logs which file it read at startup (`settingsFrom`), and the `db:*` scripts print the database they are about to use.
+   All three are git-ignored. Variables set in the host's real environment (Vercel, Railway, etc.) always win over files. The API logs which file it read at startup (`settingsFrom`), and the `db:*` scripts print the database they are about to use.
 
    Edit `.env.local` and `.env.test`: set `DATABASE_URL` (URL-encode special characters in the password, e.g. `@` becomes `%40`) and generate `MFA_ENCRYPTION_KEY`:
 
@@ -223,50 +223,49 @@ The specs cover: registration without a role choice, generic login errors, keepi
 
 ## Deploying on free tiers
 
-The full step-by-step guide (Neon, Render, Brevo, Google sign-in, first admin, jobs, custom domain) is in `docs/SplitKharcha-Deployment-Guide.docx`. In short:
-
 | Piece | Option |
 | --- | --- |
+| Frontend + API | [Vercel](https://vercel.com) (one project: static frontend plus the Express API as a serverless function), region `sin1` |
 | PostgreSQL | [Neon](https://neon.tech), Singapore region |
-| API | [Render](https://render.com) Web Service (Node), Singapore region |
-| Frontend | Render Static Site (a root `vercel.json` is included if you prefer Vercel) |
 | Email | [Brevo](https://www.brevo.com) SMTP |
 
-**The frontend and the API must share one origin.** The frontend reads the CSRF cookie itself and the session cookies use the `__Host-` prefix, so the static site must rewrite `/api/*` to the API (then `/*` to `/index.html`). Calling the API on a different host does not work.
+`vercel.json` builds both workspaces, serves `frontend/dist`, and routes `/api/*` to `api/index.mjs`, which wraps the compiled Express app. The frontend and the API therefore share one origin, which the CSRF cookie and the `__Host-` session cookies require. The function runs in Singapore (`sin1`) to sit next to the database; keep them in the same region.
 
-**Backend** (Render): build command `npm ci --include=dev && npm run build -w @splitkharcha/backend && npm run db:migrate:deploy -w @splitkharcha/backend`, start command `npm run start -w @splitkharcha/backend`, health check `/api/health/ready`. `--include=dev` is needed because `NODE_ENV=production` makes `npm ci` skip the TypeScript and Prisma tools. Set these environment variables in the host's dashboard, never in Git:
+**Before each deploy that adds a migration**, apply it from your machine with the direct (non-pooled) connection string: `npm run db:migrate` with `DATABASE_URL` pointing at production. The Vercel build does not run migrations.
+
+**Environment variables** (Vercel → Project → Settings → Environment Variables, Production; never in Git):
 
 - `NODE_ENV=production`
-- `APP_URL=https://<your-frontend-domain>` (HTTPS is required)
-- `CORS_ORIGINS=https://<your-frontend-domain>`
-- `DATABASE_URL` (the provider's direct, non-pooled connection string with `sslmode=require`, so migrations work)
+- `APP_URL=https://<your-domain>` and `CORS_ORIGINS=https://<your-domain>` (HTTPS is required)
+- `DATABASE_URL`: Neon's **pooled** connection string (host contains `-pooler`) with `sslmode=require&pgbouncer=true&connection_limit=1`, because each serverless instance opens its own connection
 - `MFA_ENCRYPTION_KEY` (a new 64-hex key; never reuse the development one)
-- `TRUST_PROXY` (the number of proxies in front of the API, so rate limits see real client IPs; check the IPs recorded in the audit log after deploying)
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
+- `TRUST_PROXY=1` (Vercel's edge sets the client IP; check the IPs recorded in the audit log after deploying)
+- `JOBS_ENABLED=false` (there is no long-running process; jobs run from the cron below) and `JOBS_TRIGGER_TOKEN`
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, and the Google sign-in variables if used
 
-The server refuses to start in production without SMTP or an HTTPS `APP_URL`, or with admin MFA disabled.
+The API refuses to start in production without SMTP or an HTTPS `APP_URL`, or with admin MFA disabled. Leave `VITE_API_BASE_URL` unset.
 
-**Frontend:** build `npm ci --include=dev && npm run build -w @splitkharcha/frontend` and publish `frontend/dist`. Leave `VITE_API_BASE_URL` unset when using the rewrite.
+Receipts are capped at 4 MB because Vercel functions accept request bodies up to 4.5 MB. Emails sent after a response are registered with Vercel's `waitUntil` so the function is not frozen before they finish.
 
 Then run the admin bootstrap once against the production database.
 
-### Background jobs on free hosts
+### Background jobs
 
-Free hosts that sleep also pause the in-process scheduler. To keep repeating expenses, alerts and summaries on time:
+Serverless hosts have no long-running process for the in-process scheduler. To keep repeating expenses, alerts, summaries and rate-limit cleanup on time:
 
 1. Set `JOBS_TRIGGER_TOKEN` on the API (a random string of at least 32 characters).
-2. In the GitHub repository, add a **secret** `JOBS_TRIGGER_TOKEN` with the same value and a **variable** `JOBS_TRIGGER_URL` set to `https://<your-api>.onrender.com/api/internal/jobs/run`.
+2. In the GitHub repository, add a **secret** `JOBS_TRIGGER_TOKEN` with the same value and a **variable** `JOBS_TRIGGER_URL` set to `https://<your-domain>/api/internal/jobs/run`.
 
 `.github/workflows/jobs.yml` then calls the endpoint every 15 minutes, retrying while the host wakes up. Jobs are idempotent and never overlap, so running them from both the scheduler and the cron is safe. Without the token, the endpoint returns 404.
 
 ## Known limitations
 
-- Rate limits are stored in memory, so they're per instance. Use a shared store (e.g. Redis) if you run more than one API instance.
+- Security rate limits (login, recovery, tokens, uploads and similar) are shared through PostgreSQL; the coarse overall request limit is kept per instance.
 - Live exchange rates come from a free daily feed and only pre-fill the rate; the stored rate is whatever the person saves. Balances are never mixed across currencies.
-- Receipts are stored in PostgreSQL (5 MB each, 5 per expense). Move them to object storage if volume grows.
+- Receipts are stored in PostgreSQL (4 MB each, 5 per expense). Move them to object storage if volume grows.
 - SplitKharcha has no payment gateway: UPI links open the payer's app, and a repayment is confirmed by the recipient, not by the bank.
 - Google sign-in is covered by integration tests against a stubbed Google endpoint; check it once with your real OAuth client after deploying.
-- Free-tier hosts may sleep when idle, so the first request after a pause can be slow.
+- The first API request after an idle period starts a new function instance (about a second), and Neon's free tier wakes a suspended database (well under a second).
 
 ## License
 

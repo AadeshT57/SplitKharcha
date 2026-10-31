@@ -28,7 +28,7 @@ describe('external job trigger', () => {
 
   it('runs every job when none are named', async () => {
     const res = await request(app).post('/api/internal/jobs/run').set('Authorization', `Bearer ${TOKEN}`).expect(200);
-    expect(Object.keys(res.body.results).sort()).toEqual(['recurringExpenses', 'securityAlerts', 'weeklySummaries']);
+    expect(Object.keys(res.body.results).sort()).toEqual(['rateLimitCleanup', 'recurringExpenses', 'securityAlerts', 'weeklySummaries']);
   });
 
   it('rejects missing, wrong or non-bearer credentials', async () => {

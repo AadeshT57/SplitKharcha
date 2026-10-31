@@ -57,7 +57,7 @@ flowchart TD
 - **The split must add up exactly.** The server checks it to the smallest currency unit, and a database trigger checks it again.
 - **Foreign currency:** an expense paid in another currency records the original amount and a fixed rate, then is converted exactly into the group currency. These expenses can be split equally, by percentage or by shares.
   - Choosing the currency pre-fills **today's live rate**; press **Use today's rate** to refresh it. You can always type your own rate (for example the one on your card statement), and the saved rate never changes afterwards.
-- **Receipts:** attach up to 5 photos or PDFs (5 MB each) to an expense.
+- **Receipts:** attach up to 5 photos or PDFs (4 MB each) to an expense.
   - Only group members can view them.
   - Files are checked by their contents, not just their name.
 - **Comments:** members can discuss an expense. You can delete your own comments, and Owners can delete any comment.
@@ -252,7 +252,7 @@ On hosts that sleep when idle, set `JOBS_TRIGGER_TOKEN` and let an external cron
 | # | Feature | Status |
 | --- | --- | --- |
 | 1 | Multiple currencies per group | Done |
-| 2 | Receipt attachments | Done (stored in Postgres, 5 MB each, 5 per expense) |
+| 2 | Receipt attachments | Done (stored in Postgres, 4 MB each, 5 per expense) |
 | 3 | Repeating expenses | Done |
 | 4 | Shares-based and itemised splits | Done |
 | 5 | Payment reminders and weekly summary, with opt-out | Done |

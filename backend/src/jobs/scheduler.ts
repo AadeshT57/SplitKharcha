@@ -1,3 +1,4 @@
+import { pruneRateLimits } from '../common/middleware/rateLimit.js';
 import { logger } from '../lib/logger.js';
 import { runRecurringExpenses } from '../modules/recurring/recurring.service.js';
 import { runSecurityAlerts } from './securityAlerts.js';
@@ -9,6 +10,7 @@ export const JOBS = {
   recurringExpenses: { everyMs: 15 * MINUTE, run: () => runRecurringExpenses() },
   securityAlerts: { everyMs: 5 * MINUTE, run: () => runSecurityAlerts() },
   weeklySummaries: { everyMs: 60 * MINUTE, run: () => runWeeklySummaries() },
+  rateLimitCleanup: { everyMs: 60 * MINUTE, run: () => pruneRateLimits() },
 } as const;
 
 export type JobName = keyof typeof JOBS;

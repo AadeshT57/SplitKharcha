@@ -11,7 +11,8 @@ import { lockWritableGroup } from '../groups/groupLock.js';
 
 export const attachmentsRouter = Router({ mergeParams: true });
 
-export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+// Below Vercel's 4.5 MB request-body cap for serverless functions.
+export const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;
 export const MAX_ATTACHMENTS_PER_EXPENSE = 5;
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
@@ -85,7 +86,7 @@ attachmentsRouter.post(
 
     const data = req.body as unknown;
     if (!Buffer.isBuffer(data) || data.length === 0) {
-      throw badRequest('INVALID_FILE', 'Upload a JPEG, PNG, WebP image or a PDF (max 5 MB)');
+      throw badRequest('INVALID_FILE', 'Upload a JPEG, PNG, WebP image or a PDF (max 4 MB)');
     }
     const declared = (req.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
     const sniffed = sniffContentType(data);
