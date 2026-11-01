@@ -229,7 +229,7 @@ The specs cover: registration without a role choice, generic login errors, keepi
 | PostgreSQL | [Neon](https://neon.tech), Singapore region |
 | Email | [Brevo](https://www.brevo.com) SMTP |
 
-`vercel.json` builds both workspaces, serves `frontend/dist`, and routes `/api/*` to `api/index.mjs`, which wraps the compiled Express app. The frontend and the API therefore share one origin, which the CSRF cookie and the `__Host-` session cookies require. The function runs in Singapore (`sin1`) to sit next to the database; keep them in the same region.
+Import the repository with the root directory left empty and the framework preset set to **Other**. `vercel.json` overrides the dashboard: the framework is unset, install runs `npm ci` at the repo root, the build compiles the backend and then the frontend, `frontend/dist` is served, and `/api/*` is routed to `api/index.mjs`, which wraps the compiled Express app. The Vite preset is left unset because it expects `vite build` and `dist/` in the project root, and Vite is only installed in `frontend/`. The frontend and the API therefore share one origin, which the CSRF cookie and the `__Host-` session cookies require. The function runs in Singapore (`sin1`) to sit next to the database; keep them in the same region.
 
 **Before each deploy that adds a migration**, apply it from your machine with the direct (non-pooled) connection string: `npm run db:migrate` with `DATABASE_URL` pointing at production. The Vercel build does not run migrations.
 

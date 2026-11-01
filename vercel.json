@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
+  "framework": null,
   "installCommand": "npm ci --include=dev",
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build -w @splitkharcha/backend && npm run build -w @splitkharcha/frontend",
   "outputDirectory": "frontend/dist",
   "regions": ["sin1"],
   "functions": {
