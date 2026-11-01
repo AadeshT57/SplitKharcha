@@ -33,11 +33,12 @@ jobs:
           --health-retries 10
 
     # CI-only values: a throwaway database and a key that protects nothing outside this job.
+    # The key is quoted: unquoted, YAML reads the all-digit string as a number and the 64-hex check fails.
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/splitkharcha_test?schema=public
       APP_URL: http://localhost:5173
       CORS_ORIGINS: http://localhost:5173
-      MFA_ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000001
+      MFA_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000001"
 
     steps:
       - uses: actions/checkout@v4
