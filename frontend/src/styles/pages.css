@@ -1016,12 +1016,19 @@
 /* ── Contact ───────────────────────────────────────────────────────────────── */
 
 .contact {
-  max-width: 46rem;
+  max-width: 76rem;
   margin-inline: auto;
-  padding: var(--space-10) var(--space-4) 4rem;
+  padding: var(--space-10) var(--space-4) 5rem;
+}
+
+.contact__kicker {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--accent-text);
 }
 
 .contact__title {
+  margin-top: var(--space-2);
   font-family: var(--font-display);
   font-size: clamp(var(--text-3xl), 3.5vw, var(--text-4xl));
   font-weight: 800;
@@ -1030,56 +1037,139 @@
 }
 
 .contact__lead {
-  margin-top: var(--space-2);
+  max-width: 36rem;
+  margin-top: var(--space-3);
   color: var(--ink-70);
 }
 
 .contact__head {
-  margin-bottom: var(--space-8);
+  max-width: 40rem;
 }
 
-.contact__grid {
+.contact__layout {
   display: grid;
-  gap: var(--space-4);
-  margin-top: var(--space-4);
+  gap: var(--space-6);
+  margin-top: var(--space-10);
 }
 
-@media (min-width: 640px) {
-  .contact__grid {
-    grid-template-columns: 1fr 1fr;
+@media (min-width: 900px) {
+  .contact__layout {
+    grid-template-columns: 1fr 1.4fr;
+    align-items: start;
   }
 }
 
-.contact__card {
-  display: flex;
-  gap: var(--space-4);
-  padding: var(--space-6);
+.contact__panel,
+.contact__topic {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
 
-.contact__card--primary {
-  background:
-    var(--shade-fade) top / 100% 6rem no-repeat,
-    var(--surface);
+.contact__panel {
+  padding: var(--space-6);
 }
 
-.contact__card h2,
-.contact__tips h2 {
+.contact__email-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-70);
+}
+
+.contact-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  margin-top: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
   font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.contact-email__address {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.contact-email__icon {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.contact-email:hover .contact-email__icon,
+.contact-email:focus-visible .contact-email__icon {
+  opacity: 1;
+}
+
+.contact__facts {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+.contact__fact {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.contact__fact dt {
+  font-size: var(--text-xs);
+  color: var(--ink-60);
+}
+
+.contact__fact dd {
+  font-size: var(--text-sm);
+  font-weight: 600;
   color: var(--ink);
 }
 
-.contact__card p {
-  margin-top: var(--space-1);
+.contact__topics {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contact__topic {
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.contact__topic h3 {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.contact__topic p,
+.contact__note {
   font-size: var(--text-sm);
   color: var(--ink-70);
 }
 
-.contact__card a,
-.contact__tips a {
+.contact__topic p {
+  margin-top: var(--space-1);
+}
+
+.contact__note {
+  margin-top: var(--space-6);
+}
+
+.contact__note a {
   font-weight: 600;
   color: var(--accent-text);
   text-decoration: underline;
@@ -1088,56 +1178,21 @@
 .contact__icon {
   display: grid;
   flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.25rem;
+  height: 2.25rem;
   place-items: center;
   border-radius: var(--radius-md);
   background: var(--primary-15);
   color: var(--accent-text);
 }
 
-.contact-email {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+.contact__icon--lg {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
-.contact-email__address {
-  font-size: var(--text-xl);
-  font-weight: 700;
-  color: var(--ink);
-  user-select: all;
-  overflow-wrap: anywhere;
-}
-
-.contact-email .caption {
-  flex-basis: 100%;
-}
-
-.contact__tips {
-  margin-top: var(--space-8);
-}
-
-.contact__tips ul {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--ink-70);
-}
-
-.contact__tips li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.contact__tips li svg {
-  flex-shrink: 0;
-  margin-top: 0.15rem;
-  color: var(--accent-text);
+.contact .caption {
+  margin-top: var(--space-2);
 }
 
 /* ── Admin ─────────────────────────────────────────────────────────────────── */

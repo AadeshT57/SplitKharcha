@@ -132,9 +132,9 @@ test('a customer can export their data and turn off email reminders', async ({ p
   await loginAsCustomer(page, 'vikram');
   const exported = await page.request.get('/api/v1/account/export');
   expect(exported.status()).toBe(200);
-  const body = await exported.text();
-  expect(body).toContain('vikram@demo.splitkharcha.com');
-  expect(body).not.toMatch(/passwordHash|tokenHash|mfaSecret/i);
+  expect(exported.headers()['content-type']).toContain('spreadsheetml.sheet');
+  expect(exported.headers()['content-disposition']).toContain('.xlsx');
+  expect((await exported.body()).subarray(0, 2).toString()).toBe('PK');
 
   await page.goto('/app/profile');
   const reminders = page.getByRole('checkbox', { name: /payment reminders/i });

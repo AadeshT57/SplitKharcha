@@ -1,11 +1,35 @@
-import { Check, Copy, KeyRound, Mail, MapPin, ShieldAlert, UserRound } from 'lucide-react';
+import { Check, Clock, Copy, Flag, LifeBuoy, MapPin, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CONTACT_EMAIL, OPERATOR } from '../../lib/contact';
 
 const COPIED_MS = 2000;
 
-/** The address is shown as text with a copy button instead of a mailto: link, so nothing opens a mail app. */
+const TOPICS: Array<{ icon: LucideIcon; title: string; text: string }> = [
+  {
+    icon: LifeBuoy,
+    title: 'Account & technical support',
+    text: 'Trouble signing in, a bug, or a question about how something works. Include the email on your account and what you were trying to do. Never send your password, verification codes or recovery codes.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Privacy & data requests',
+    text: 'Access, correction or deletion of your data, or a question about how we handle it. You can also export or delete your data yourself under Profile → Your data.',
+  },
+  {
+    icon: Flag,
+    title: 'A problem in a group',
+    text: 'An expense or repayment looks wrong. Include the group name and what you expected to see. Write to us for anything urgent.',
+  },
+];
+
+const DETAILS: Array<{ icon: LucideIcon; label: string; value: string }> = [
+  { icon: UserRound, label: 'Operated by', value: OPERATOR },
+  { icon: MapPin, label: 'Location', value: 'India' },
+  { icon: Clock, label: 'Response time', value: 'Usually within 2 business days' },
+];
+
+/** The address copies on click instead of opening a mail app. */
 function CopyEmail() {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -27,20 +51,20 @@ function CopyEmail() {
   }
 
   return (
-    <div className="contact-email">
-      <span className="contact-email__address">
-        {CONTACT_EMAIL.split('@')[0]}@<wbr />
-        {CONTACT_EMAIL.split('@')[1]}
-      </span>
-      <button type="button" className="btn btn--secondary" onClick={copy}>
-        {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-        {copied ? 'Copied' : 'Copy email address'}
+    <>
+      <button type="button" className="contact-email" onClick={() => void copy()}>
+        <span className="contact-email__address">
+          {CONTACT_EMAIL.split('@')[0]}@<wbr />
+          {CONTACT_EMAIL.split('@')[1]}
+        </span>
+        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} className="contact-email__icon" aria-hidden="true" />}
+        <span className="sr-only">{copied ? 'Copied' : 'Copy email address'}</span>
       </button>
       <span role="status" className="sr-only">
         {copied ? 'Email address copied' : ''}
       </span>
-      {failed && <p className="caption">Couldn’t copy automatically. Select the address above and copy it.</p>}
-    </div>
+      {failed && <p className="caption">Couldn’t copy automatically. Select the address and copy it.</p>}
+    </>
   );
 }
 
@@ -48,67 +72,55 @@ export function ContactPage() {
   return (
     <div className="contact">
       <header className="contact__head">
-        <h1 className="contact__title">Contact us</h1>
-        <p className="contact__lead">Questions, feedback or a problem with your account? Write to us and we’ll get back to you.</p>
+        <p className="contact__kicker">Contact</p>
+        <h1 className="contact__title">We're here to help</h1>
+        <p className="contact__lead">Reach the SplitKharcha team by email. Click the address to copy it.</p>
       </header>
 
-      <section className="contact__card contact__card--primary" aria-labelledby="contact-email">
-        <span className="contact__icon">
-          <Mail size={20} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 id="contact-email">Email support</h2>
-          <p>For help with your account, groups, expenses or repayments.</p>
+      <div className="contact__layout">
+        <section className="contact__panel" aria-labelledby="contact-email">
+          <h2 id="contact-email" className="contact__email-label">
+            Email us
+          </h2>
           <CopyEmail />
-        </div>
-      </section>
-
-      <div className="contact__grid">
-        <section className="contact__card" aria-labelledby="contact-grievance">
-          <span className="contact__icon">
-            <UserRound size={20} aria-hidden="true" />
-          </span>
-          <div>
-            <h2 id="contact-grievance">Grievance officer</h2>
-            <p>
-              {OPERATOR}, at the email address above. See the <Link to="/privacy">Privacy Policy</Link> for how we handle your data.
-            </p>
-          </div>
+          <dl className="contact__facts">
+            {DETAILS.map(({ icon: Icon, label, value }) => (
+              <div key={label} className="contact__fact">
+                <span className="contact__icon">
+                  <Icon size={16} aria-hidden="true" />
+                </span>
+                <div>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
         </section>
-        <section className="contact__card" aria-labelledby="contact-location">
-          <span className="contact__icon">
-            <MapPin size={20} aria-hidden="true" />
-          </span>
-          <div>
-            <h2 id="contact-location">Location</h2>
-            <p>SplitKharcha is built and operated in India.</p>
-          </div>
+
+        <section aria-labelledby="contact-topics">
+          <h2 id="contact-topics" className="sr-only">
+            What we can help with
+          </h2>
+          <ul className="contact__topics">
+            {TOPICS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="contact__topic">
+                <span className="contact__icon contact__icon--lg">
+                  <Icon size={20} aria-hidden="true" />
+                </span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="contact__note">
+            SplitKharcha does not hold or transfer money. Settle repayments directly with the other person. See our <Link to="/privacy">Privacy Policy</Link> and{' '}
+            <Link to="/terms">Terms of Use</Link>.
+          </p>
         </section>
       </div>
-
-      <section className="contact__tips" aria-labelledby="contact-tips">
-        <h2 id="contact-tips">Before you write</h2>
-        <ul>
-          <li>
-            <Mail size={16} aria-hidden="true" />
-            <span>
-              Write from the email address on your account so we can find it.
-            </span>
-          </li>
-          <li>
-            <ShieldAlert size={16} aria-hidden="true" />
-            <span>
-              Never send your password, verification codes or recovery codes. We will never ask for them.
-            </span>
-          </li>
-          <li>
-            <KeyRound size={16} aria-hidden="true" />
-            <span>
-              Locked out? You can <Link to="/forgot-password">reset your password</Link> yourself at any time.
-            </span>
-          </li>
-        </ul>
-      </section>
     </div>
   );
 }

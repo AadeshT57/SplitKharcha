@@ -1,5 +1,7 @@
+import { Workbook } from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../src/common/errors.js';
+import { buildAccountWorkbook, spreadsheetText } from '../../src/modules/account/dataExport.js';
 import { convertMinor, minorToDecimal } from '../../src/lib/currency.js';
 import { nextOccurrence } from '../../src/lib/dates.js';
 import { allocateProportionally, computeSplits, itemizedTotal } from '../../src/modules/finance/splits.js';
@@ -147,6 +149,57 @@ describe('recurring dates', () => {
     expect(nextOccurrence('2026-02-28', 'MONTHLY', 31)).toBe('2026-03-31');
     expect(nextOccurrence('2026-12-15', 'MONTHLY', 15)).toBe('2027-01-15');
     expect(nextOccurrence('2028-01-30', 'MONTHLY', 30)).toBe('2028-02-29');
+  });
+});
+
+describe('account Excel export', () => {
+  it('neutralises spreadsheet formulas and writes amounts in the group currency', async () => {
+    expect(spreadsheetText('=HYPERLINK("x")')).toBe(`'=HYPERLINK("x")`);
+    expect(spreadsheetText('Dinner')).toBe('Dinner');
+
+    const buffer = await buildAccountWorkbook({
+      exportedAt: '2026-09-12T00:00:00.000Z',
+      profile: {
+        name: 'Asha Rao',
+        email: 'asha@example.com',
+        role: 'CUSTOMER',
+        status: 'ACTIVE',
+        emailVerifiedAt: null,
+        createdAt: new Date('2026-09-01T00:00:00.000Z'),
+        lastLoginAt: null,
+        upiId: null,
+        emailReminders: true,
+        weeklySummary: false,
+        hasPassword: true,
+        googleLinked: false,
+      },
+      groups: [],
+      expenses: [
+        {
+          expenseDate: new Date('2026-09-12T00:00:00.000Z'),
+          groupName: 'Goa Trip',
+          description: '=HYPERLINK("x")',
+          category: 'FOOD',
+          amountMinor: 1000,
+          currency: 'INR',
+          createdAt: new Date('2026-09-12T00:00:00.000Z'),
+        },
+      ],
+      shares: [],
+      settlements: [],
+      comments: [],
+      receipts: [],
+      sessions: [],
+      activity: [],
+    });
+
+    const workbook = new Workbook();
+    await workbook.xlsx.load(buffer as never);
+    const expenses = workbook.getWorksheet('Expenses');
+    expect(expenses?.getRow(2).getCell(3).value).toBe(`'=HYPERLINK("x")`);
+    expect(expenses?.getRow(2).getCell(5).value).toBe(10);
+    expect(expenses?.getRow(2).getCell(6).value).toBe('INR');
+    expect(workbook.getWorksheet('Profile')?.getColumn(2).values).toContain('asha@example.com');
   });
 });
 

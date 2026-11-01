@@ -110,7 +110,7 @@ flowchart TD
   - weekly summary email on or off (sent only when you have balances or new expenses);
   - your UPI ID.
 - **Your data:**
-  - **Download your data:** a JSON file of your profile, groups, expenses, repayments and comments, with no secrets.
+  - **Download your data:** an Excel file of your profile, groups, expenses, repayments and comments, with no secrets.
   - **Delete your account:**
     - Needs your password, or a recent Google sign-in if you have no password.
     - Blocked while any balance is non-zero, or while you are the last Owner of a group that has other members.

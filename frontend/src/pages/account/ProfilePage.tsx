@@ -246,7 +246,7 @@ function DataCard({ hasPassword }: { hasPassword: boolean }) {
       <div>
         <a className="btn btn--secondary" href={apiUrl('/account/export')} download>
           <Download size={16} aria-hidden="true" />
-          Download my data (JSON)
+          Download my data (Excel)
         </a>
       </div>
       <div className="divider-top stack">

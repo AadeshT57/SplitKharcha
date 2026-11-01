@@ -261,15 +261,15 @@ describe('weekly summary', () => {
 });
 
 describe('account data export and deletion', () => {
-  it('exports the user’s own data without secrets', async () => {
+  it('exports the user’s own data as an Excel file without secrets', async () => {
     const { asha, ben, groupId } = await trio();
     await asha.client.post(`/api/v1/groups/${groupId}/expenses`, equalExpense(asha.id, [asha.id, ben.id], 1000));
     const res = await asha.client.get('/api/v1/account/export');
     expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('spreadsheetml.sheet');
     expect(res.headers['content-disposition']).toContain('attachment');
-    const data = JSON.parse(res.text);
-    expect(data.profile.email).toBe(asha.email);
-    expect(data.expensesPaid).toHaveLength(1);
+    expect(res.headers['content-disposition']).toContain('.xlsx');
+    expect(res.text.startsWith('PK')).toBe(true);
     expect(res.text).not.toMatch(/passwordHash|argon2|tokenHash|mfaSecret/);
   });
 

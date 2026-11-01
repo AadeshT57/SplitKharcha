@@ -23,6 +23,7 @@ import {
 } from '../auth/session.service.js';
 import { emailService } from '../email/email.service.js';
 import { netBalancesForGroups } from '../finance/balances.repository.js';
+import { buildAccountWorkbook } from './dataExport.js';
 
 export const accountRouter = Router();
 accountRouter.use(requireAuth);
@@ -272,7 +273,6 @@ accountRouter.get('/export', limiters.exports, async (req, res) => {
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
-        id: true,
         name: true,
         email: true,
         role: true,
@@ -293,18 +293,26 @@ accountRouter.get('/export', limiters.exports, async (req, res) => {
     }),
     prisma.expense.findMany({
       where: { paidById: userId },
-      select: { id: true, groupId: true, description: true, category: true, amountPaise: true, expenseDate: true, createdAt: true },
+      select: {
+        description: true,
+        category: true,
+        amountPaise: true,
+        expenseDate: true,
+        createdAt: true,
+        group: { select: { name: true, currency: true } },
+      },
       orderBy: { expenseDate: 'asc' },
     }),
     prisma.expenseSplit.findMany({
       where: { userId },
-      select: { sharePaise: true, expense: { select: { id: true, groupId: true, description: true, expenseDate: true } } },
+      select: {
+        sharePaise: true,
+        expense: { select: { description: true, expenseDate: true, group: { select: { name: true, currency: true } } } },
+      },
     }),
     prisma.settlement.findMany({
       where: { OR: [{ fromUserId: userId }, { toUserId: userId }] },
       select: {
-        id: true,
-        groupId: true,
         amountPaise: true,
         settledOn: true,
         note: true,
@@ -313,13 +321,14 @@ accountRouter.get('/export', limiters.exports, async (req, res) => {
         status: true,
         fromUser: { select: { name: true } },
         toUser: { select: { name: true } },
+        group: { select: { name: true, currency: true } },
       },
       orderBy: { settledOn: 'asc' },
     }),
-    prisma.expenseComment.findMany({ where: { authorId: userId }, select: { id: true, expenseId: true, body: true, createdAt: true } }),
+    prisma.expenseComment.findMany({ where: { authorId: userId }, select: { body: true, createdAt: true } }),
     prisma.expenseAttachment.findMany({
       where: { uploadedById: userId },
-      select: { id: true, expenseId: true, fileName: true, contentType: true, sizeBytes: true, createdAt: true },
+      select: { fileName: true, contentType: true, sizeBytes: true, createdAt: true },
     }),
     prisma.session.findMany({ where: { userId }, select: { createdAt: true, lastActiveAt: true, revokedAt: true, ipAddress: true, userAgent: true } }),
     prisma.auditLog.findMany({
@@ -331,25 +340,55 @@ accountRouter.get('/export', limiters.exports, async (req, res) => {
   ]);
 
   const { passwordHash, googleSub, ...profile } = user;
-  const payload = {
+  const workbook = await buildAccountWorkbook({
     exportedAt: new Date().toISOString(),
-    note: 'Amounts are integers in the minor unit (e.g. paise, cents) of each group currency.',
     profile: { ...profile, hasPassword: passwordHash !== null, googleLinked: googleSub !== null },
-    groups: memberships.map((m) => ({ ...m.group, role: m.role, joinedAt: m.joinedAt, archived: m.group.archivedAt !== null })),
-    expensesPaid,
-    expenseShares: splits.map((s) => ({ ...s.expense, sharePaise: s.sharePaise })),
-    settlements: settlements.map(({ fromUser, toUser, ...s }) => ({ ...s, from: fromUser.name, to: toUser.name })),
+    groups: memberships.map((m) => ({
+      name: m.group.name,
+      currency: m.group.currency,
+      role: m.role,
+      joinedAt: m.joinedAt,
+      archived: m.group.archivedAt !== null,
+    })),
+    expenses: expensesPaid.map((expense) => ({
+      expenseDate: expense.expenseDate,
+      groupName: expense.group.name,
+      description: expense.description,
+      category: expense.category,
+      amountMinor: expense.amountPaise,
+      currency: expense.group.currency,
+      createdAt: expense.createdAt,
+    })),
+    shares: splits.map((split) => ({
+      expenseDate: split.expense.expenseDate,
+      groupName: split.expense.group.name,
+      description: split.expense.description,
+      shareMinor: split.sharePaise,
+      currency: split.expense.group.currency,
+    })),
+    settlements: settlements.map((settlement) => ({
+      settledOn: settlement.settledOn,
+      groupName: settlement.group.name,
+      from: settlement.fromUser.name,
+      to: settlement.toUser.name,
+      amountMinor: settlement.amountPaise,
+      currency: settlement.group.currency,
+      status: settlement.status,
+      method: settlement.method,
+      reference: settlement.reference,
+      note: settlement.note,
+    })),
     comments,
-    receiptsUploaded: attachments,
+    receipts: attachments,
     sessions,
     activity,
-  };
+  });
 
   await audit({ action: AuditActions.ACCOUNT_DATA_EXPORTED, actorId: userId, targetId: userId, req });
   const date = new Date().toISOString().slice(0, 10);
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="splitkharcha-data-${date}.json"`);
-  res.send(JSON.stringify(payload, null, 2));
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="splitkharcha-data-${date}.xlsx"`);
+  res.send(workbook);
 });
 
 // ── Account deletion ──────────────────────────────────────────────────────────
