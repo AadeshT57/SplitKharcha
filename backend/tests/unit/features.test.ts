@@ -1,4 +1,5 @@
-import { Workbook } from 'exceljs';
+import { createRequire } from 'node:module';
+import type { Workbook as ExcelWorkbook } from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../src/common/errors.js';
 import { buildAccountWorkbook, spreadsheetText } from '../../src/modules/account/dataExport.js';
@@ -6,6 +7,8 @@ import { convertMinor, minorToDecimal } from '../../src/lib/currency.js';
 import { nextOccurrence } from '../../src/lib/dates.js';
 import { allocateProportionally, computeSplits, itemizedTotal } from '../../src/modules/finance/splits.js';
 import { csvCell } from '../../src/modules/groups/export.service.js';
+
+const { Workbook } = createRequire(import.meta.url)('exceljs') as { Workbook: new () => ExcelWorkbook };
 
 const sum = (xs: Array<{ sharePaise: number }>) => xs.reduce((a, s) => a + s.sharePaise, 0);
 

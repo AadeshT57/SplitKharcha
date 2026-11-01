@@ -1,5 +1,11 @@
-import { Workbook } from 'exceljs';
+import { createRequire } from 'node:module';
+import type { Workbook } from 'exceljs';
 import { exponentOf, minorToDecimal } from '../../lib/currency.js';
+
+// exceljs is CommonJS. Node's ESM loader does not expose Workbook as a named export.
+const { Workbook: ExcelWorkbook } = createRequire(import.meta.url)('exceljs') as {
+  Workbook: new () => Workbook;
+};
 
 /** Neutralises values Excel would treat as formulas. */
 export function spreadsheetText(value: string): string {
@@ -120,7 +126,7 @@ function minorWidth(value: Cell | undefined): number {
 
 /** Personal data as an .xlsx workbook. Secrets such as password hashes are never included. */
 export async function buildAccountWorkbook(data: AccountExportData): Promise<Buffer> {
-  const workbook = new Workbook();
+  const workbook = new ExcelWorkbook();
   workbook.creator = 'SplitKharcha';
   workbook.created = new Date(data.exportedAt);
 
