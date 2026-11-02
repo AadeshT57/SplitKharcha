@@ -128,7 +128,7 @@ export function LandingPage() {
             <div className="lp-hero__actions">
               {canRegister && (
                 <Link to="/register" className="btn btn--primary btn--large">
-                  Get started free
+                  Get started for free
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               )}

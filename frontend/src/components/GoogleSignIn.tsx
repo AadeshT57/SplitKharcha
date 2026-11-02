@@ -24,13 +24,13 @@ export function GoogleSignInError() {
 
 /** Full-page navigation (not fetch): the server sets a short-lived cookie and redirects to Google. */
 export function GoogleSignInButton({ label = 'Continue with Google', rememberMe = false }: { label?: string; rememberMe?: boolean }) {
+  const { data } = useApi<{ googleEnabled: boolean }>('/public/settings');
   const [params] = useSearchParams();
-  const { data } = useApi<{ googleEnabled?: boolean }>('/public/settings');
-  if (!data?.googleEnabled) return null;
   const query = new URLSearchParams();
   const next = safeNextPath(params.get('next'));
   if (next) query.set('next', next);
   if (rememberMe) query.set('remember', '1');
+  if (!data?.googleEnabled) return null;
   const href = apiUrl(`/auth/google/start${query.size ? `?${query.toString()}` : ''}`);
   return (
     <>

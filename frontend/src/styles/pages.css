@@ -123,6 +123,17 @@
   margin-top: var(--space-8);
 }
 
+@media (max-width: 639px) {
+  .lp-hero__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lp-hero__actions .btn {
+    width: 100%;
+  }
+}
+
 .lp-hero__trust {
   display: flex;
   flex-wrap: wrap;
