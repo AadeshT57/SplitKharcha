@@ -1,5 +1,6 @@
 import { ArrowLeft, Printer } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { usePageTitle } from '../../components/DocumentTitle';
 import { Button, ErrorState, Money, Spinner } from '../../components/ui';
 import { CurrencyContext } from '../../lib/currency';
 import { formatDate, formatDateTime, titleCase } from '../../lib/format';
@@ -19,6 +20,7 @@ type Report = {
 export function GroupReportPage() {
   const { groupId = '' } = useParams();
   const { data, error, loading, reload } = useApi<Report>(`/groups/${groupId}/report`);
+  usePageTitle(data?.group.name ? `Report · ${data.group.name}` : null);
 
   if (loading && !data) return <Spinner label="Preparing report…" />;
   if (error) return <ErrorState message={error.message} onRetry={reload} />;

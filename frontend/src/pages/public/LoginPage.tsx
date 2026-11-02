@@ -2,6 +2,7 @@ import { KeyRound, Lock, LogIn, Mail } from 'lucide-react';
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { usePageTitle } from '../../components/DocumentTitle';
 import { GoogleSignInButton, GoogleSignInError } from '../../components/GoogleSignIn';
 import { Alert, Button, PasswordField, TextField } from '../../components/ui';
 import { RevealText } from '../../components/RevealText';
@@ -73,6 +74,7 @@ export function GoogleSecondStep() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
+  usePageTitle('Two-step verification');
 
   function toggleRecovery() {
     setUseRecovery((v) => !v);
@@ -133,6 +135,7 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
+  usePageTitle(needsCode ? 'Two-step verification' : 'Log in');
 
   function toggleRecovery() {
     setUseRecovery((v) => !v);

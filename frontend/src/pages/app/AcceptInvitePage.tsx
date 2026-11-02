@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { usePageTitle } from '../../components/DocumentTitle';
 import { Alert, Button, Card, Spinner } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { formatDate } from '../../lib/format';
@@ -13,6 +14,7 @@ export function AcceptInvitePage() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(token ? null : 'This invitation link is incomplete.');
   const [joining, setJoining] = useState(false);
+  usePageTitle(preview ? `Join ${preview.groupName}` : null);
 
   useEffect(() => {
     if (!token) return;

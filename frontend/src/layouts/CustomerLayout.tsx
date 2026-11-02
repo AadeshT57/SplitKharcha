@@ -2,6 +2,7 @@ import { LayoutDashboard, MailCheck, RefreshCw, ShieldCheck, UserRound, UsersRou
 import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { usePageTitle } from '../components/DocumentTitle';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { Alert, Button, Card } from '../components/ui';
 import { api, errorMessage } from '../lib/api';
@@ -36,6 +37,7 @@ export function CustomerLayout() {
   const location = useLocation();
   const pending = user?.status === 'PENDING_VERIFICATION';
   const blocked = pending && !ALLOWED_WHILE_UNVERIFIED.some((p) => location.pathname.startsWith(p));
+  usePageTitle(blocked ? 'Verify your email' : null);
 
   return (
     <PortalShell

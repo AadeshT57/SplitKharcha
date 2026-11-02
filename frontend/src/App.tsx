@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PublicOnly, RequireRole } from './auth/guards';
+import { DocumentTitle } from './components/DocumentTitle';
 import { ScrollToTop } from './components/ScrollToTop';
 import { AdminLayout } from './layouts/AdminLayout';
 import { CustomerLayout } from './layouts/CustomerLayout';
@@ -29,6 +30,7 @@ export function App() {
   return (
     <>
       <ScrollToTop />
+      <DocumentTitle />
       <Routes>
         <Route element={<PublicLayout />}>
           <Route

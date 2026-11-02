@@ -2,6 +2,7 @@ import { ArrowLeft, Lock } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { usePageTitle } from '../../components/DocumentTitle';
 import { Alert, Badge, Button, Card, ErrorState, Field, Modal, SectionTitle, Spinner, Textarea } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
 import { formatDateTime, titleCase } from '../../lib/format';
@@ -17,6 +18,7 @@ export function AdminUserDetailPage() {
   const { user: me } = useAuth();
   const { data, error, loading, reload } = useApi<{ user: UserDetail; securityEvents: SecurityEvent[] }>(`/admin/users/${userId}`);
   const [statusModal, setStatusModal] = useState<'SUSPENDED' | 'ACTIVE' | null>(null);
+  usePageTitle(data?.user.name ?? null);
 
   if (loading && !data) return <Spinner label="Loading user…" />;
   if (error?.status === 404) return <Alert>User not found.</Alert>;

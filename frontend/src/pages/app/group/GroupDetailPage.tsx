@@ -18,6 +18,7 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext';
+import { usePageTitle } from '../../../components/DocumentTitle';
 import { Alert, Badge, Button, ConfirmDialog, ErrorState, Field, Modal, Money, Select, Spinner, Tabs, TextField } from '../../../components/ui';
 import { CurrencyContext } from '../../../lib/currency';
 import { api, apiUrl, errorMessage } from '../../../lib/api';
@@ -35,6 +36,14 @@ import { SettlementsTab } from './SettlementsTab';
 
 const TABS = ['expenses', 'balances', 'settlements', 'recurring', 'activity', 'members'] as const;
 type Tab = (typeof TABS)[number];
+const TAB_TITLES: Record<Tab, string> = {
+  expenses: 'Expenses',
+  balances: 'Balances',
+  settlements: 'Repayments',
+  recurring: 'Repeating',
+  activity: 'Activity',
+  members: 'Members',
+};
 
 export function GroupDetailPage() {
   const { groupId = '' } = useParams();
@@ -51,6 +60,7 @@ export function GroupDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   // Bumped after any write so every tab re-fetches.
   const [refreshKey, setRefreshKey] = useState(0);
+  usePageTitle(data?.group ? `${TAB_TITLES[tab]} · ${data.group.name}` : null);
   const refreshAll = () => {
     setRefreshKey((k) => k + 1);
     reload();

@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { usePageTitle } from '../../components/DocumentTitle';
 import { Alert, Badge, Button, CategoryBadge, Card, ConfirmDialog, ErrorState, Modal, Money, SectionTitle, Spinner } from '../../components/ui';
 import { CurrencyContext } from '../../lib/currency';
 import { api, errorMessage } from '../../lib/api';
@@ -21,6 +22,7 @@ export function ExpenseDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  usePageTitle(expenseQuery.data?.expense.description ?? null);
 
   if (expenseQuery.loading && !expenseQuery.data) return <Spinner label="Loading expense…" />;
   if (expenseQuery.error?.status === 404) {
