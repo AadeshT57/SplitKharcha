@@ -1,11 +1,10 @@
-import { createRequire } from 'node:module';
+import ExcelJS from 'exceljs';
 import type { Workbook } from 'exceljs';
 import { exponentOf, minorToDecimal } from '../../lib/currency.js';
 
-// exceljs is CommonJS. Node's ESM loader does not expose Workbook as a named export.
-const { Workbook: ExcelWorkbook } = createRequire(import.meta.url)('exceljs') as {
-  Workbook: new () => Workbook;
-};
+// Static default import: exceljs is CommonJS, and Node exposes it as the default.
+// A createRequire() call is invisible to Vercel's file tracer, so the deployed function
+// omitted the package and crashed on startup with "Cannot find module 'exceljs'".
 
 /** Neutralises values Excel would treat as formulas. */
 export function spreadsheetText(value: string): string {
@@ -126,7 +125,7 @@ function minorWidth(value: Cell | undefined): number {
 
 /** Personal data as an .xlsx workbook. Secrets such as password hashes are never included. */
 export async function buildAccountWorkbook(data: AccountExportData): Promise<Buffer> {
-  const workbook = new ExcelWorkbook();
+  const workbook = new ExcelJS.Workbook();
   workbook.creator = 'SplitKharcha';
   workbook.created = new Date(data.exportedAt);
 
