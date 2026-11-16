@@ -211,7 +211,7 @@ function PersonCard({ person, onPaid }: { person: Person; onPaid: () => void }) 
       )}
       {person.netPaise !== 0 && (
         <form
-          className="row"
+          className="person-pay"
           onSubmit={(e) => {
             e.preventDefault();
             void record(receiving ? 'selected' : 'oldest');
