@@ -120,12 +120,14 @@ test('navigating and reloading always start at the top of the page', async ({ pa
   await page.locator('#main').evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await page.getByRole('link', { name: 'Dashboard' }).first().click();
   await expect(page).toHaveURL(/\/app\/dashboard$/);
-  expect(await mainTop()).toBe(0);
+  // The URL changes before the new page commits, so wait for the dashboard itself.
+  await expect(page.getByRole('heading', { level: 1, name: /, Vikram$/ })).toBeVisible();
+  await expect.poll(mainTop).toBe(0);
 
   await page.locator('#main').evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  expect(await mainTop()).toBe(0);
+  await expect.poll(mainTop).toBe(0);
 });
 
 test('a customer can export their data and turn off email reminders', async ({ page }) => {
