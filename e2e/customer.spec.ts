@@ -5,7 +5,7 @@ import { loginAsCustomer, openGroup } from './support/helpers';
 
 test('dashboard shows balances and the multi-currency groups', async ({ page }) => {
   await loginAsCustomer(page, 'meera');
-  await expect(page.getByRole('heading', { name: 'Hi, Meera' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening), Meera$/ })).toBeVisible();
   await expect(page.getByText('Net balance')).toBeVisible();
   // Group names also appear in the recent-expense links, so check the first match.
   await expect(page.getByRole('link', { name: /Goa Trip/ }).first()).toBeVisible();
@@ -97,18 +97,18 @@ test('CSV export and the printable report', async ({ page }) => {
   await expect(page.getByText('Scuba diving')).toBeVisible();
 });
 
-test('every new tab opens dark, and a reload keeps the tab’s theme choice', async ({ page, context }) => {
+test('every new tab opens light, and a reload keeps the tab’s theme choice', async ({ page, context }) => {
   await loginAsCustomer(page, 'vikram');
-  await page.goto('/app/profile');
+  await page.goto('/app/profile/appearance');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('radio', { name: 'Dark' }).check({ force: true });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('radio', { name: 'Light' }).check({ force: true });
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   const fresh = await context.newPage();
-  await fresh.goto('/app/profile');
-  await expect(fresh.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await fresh.goto('/app/profile/appearance');
+  await expect(fresh.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
 test('navigating and reloading always start at the top of the page', async ({ page }) => {
@@ -136,11 +136,11 @@ test('a customer can export their data and turn off email reminders', async ({ p
   expect(exported.headers()['content-disposition']).toContain('.xlsx');
   expect((await exported.body()).subarray(0, 2).toString()).toBe('PK');
 
-  await page.goto('/app/profile');
-  const reminders = page.getByRole('checkbox', { name: /payment reminders/i });
+  await page.goto('/app/profile/notifications');
+  const reminders = page.getByRole('checkbox', { name: /payment reminder/i });
   await expect(reminders).toBeChecked();
   await reminders.uncheck();
   await expect(page.getByText('Preferences saved.')).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: /payment reminders/i })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /payment reminder/i })).not.toBeChecked();
 });
