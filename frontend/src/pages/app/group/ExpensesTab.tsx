@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, CategoryBadge, EmptyState, ErrorState, Field, Input, Money, PaginationControls, Select, Spinner } from '../../../components/ui';
+import { Badge, Button, CategoryBadge, EmptyState, ErrorState, Field, Input, Money, PaginationControls, Select, Skeleton } from '../../../components/ui';
 import { toQuery } from '../../../lib/api';
-import { formatDate, formatMoney, parseAmount, titleCase } from '../../../lib/format';
+import { formatDate, formatMoney, formatRelative, parseAmount, titleCase } from '../../../lib/format';
 import { EXPENSE_CATEGORIES, type Expense, type GroupDetail, type Pagination, type SplitType } from '../../../lib/types';
 import { useApi } from '../../../lib/useApi';
 
@@ -11,7 +11,7 @@ const EMPTY: Filters = { q: '', category: '', paidById: '', participantId: '', f
 
 const SPLIT_SHORT: Record<SplitType, string> = { EQUAL: 'Equal', EXACT: 'Exact', PERCENTAGE: 'Percent', SHARES: 'Shares', ITEMIZED: 'Itemised' };
 
-export function ExpensesTab({ group, refreshKey }: { group: GroupDetail; refreshKey: number }) {
+export function ExpensesTab({ group, refreshKey, onAdd }: { group: GroupDetail; refreshKey: number; onAdd?: () => void }) {
   const currency = group.currency;
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [debouncedQ, setDebouncedQ] = useState('');
@@ -123,12 +123,13 @@ export function ExpensesTab({ group, refreshKey }: { group: GroupDetail; refresh
         </div>
       )}
 
-      {loading && !data && <Spinner label="Loading expenses…" />}
+      {loading && !data && <Skeleton rows={4} label="Loading expenses" />}
       {error && <ErrorState message={error.message} onRetry={reload} />}
       {data && data.expenses.length === 0 && (
         <EmptyState
           title={debouncedQ || activeFilterCount ? 'No matching expenses' : 'No expenses yet'}
           description={debouncedQ || activeFilterCount ? 'Try different search terms or filters.' : 'Add the first expense to start tracking balances.'}
+          action={!debouncedQ && !activeFilterCount && onAdd ? <Button onClick={onAdd}>Add expense</Button> : undefined}
         />
       )}
       {data && data.expenses.length > 0 && (
@@ -137,18 +138,22 @@ export function ExpensesTab({ group, refreshKey }: { group: GroupDetail; refresh
             {data.pagination.total} expense{data.pagination.total === 1 ? '' : 's'} · {formatMoney(data.filteredTotalPaise, { currency })} total
           </p>
           <ul className="panel-list">
-            {data.expenses.map((e) => (
+            {data.expenses.map((e, index) => (
               <li key={e.id}>
+                {group.kind === 'TRIP' && (index === 0 || data.expenses[index - 1]?.expenseDate !== e.expenseDate) && (
+                  <p className="caption section-head">{formatDate(e.expenseDate)}</p>
+                )}
                 <Link to={`/app/groups/${group.id}/expenses/${e.id}`} className="list-item list-item--nowrap">
                   <span className="min-w-0">
                     <span className="item-title break-words">{e.description}</span>
                     <span className="item-meta">
-                      <span>{formatDate(e.expenseDate)}</span>
+                      <time dateTime={e.expenseDate}>{formatRelative(e.expenseDate)}</time>
                       <span>· {e.paidBy.name} paid</span>
                       {e.category && <CategoryBadge category={e.category} />}
                       {e.splitType !== 'EQUAL' && <Badge tone="accent">{SPLIT_SHORT[e.splitType]}</Badge>}
                       {e.foreign && <Badge>{e.foreign.currency}</Badge>}
                       {e.recurringExpenseId && <Badge>Repeating</Badge>}
+                      {e.state === 'DRAFT' && <Badge tone="accent">Open bill</Badge>}
                       {e.attachmentCount > 0 && <span title="Receipts">📎 {e.attachmentCount}</span>}
                       {e.commentCount > 0 && <span title="Comments">💬 {e.commentCount}</span>}
                     </span>

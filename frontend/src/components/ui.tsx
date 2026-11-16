@@ -17,6 +17,7 @@ import { useCurrency } from '../lib/currency';
 import { categoryColor, categoryShade } from '../lib/categories';
 import { cx } from '../lib/cx';
 import { formatMoney, titleCase } from '../lib/format';
+import { toast } from '../lib/toast';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -40,6 +41,16 @@ export function Button({
       {loading && <Spinner small />}
       {children}
     </button>
+  );
+}
+
+export function Skeleton({ rows = 4, label = 'Loading' }: { rows?: number; label?: string }) {
+  return (
+    <div className="skeleton" role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="skeleton__row" />
+      ))}
+    </div>
   );
 }
 
@@ -97,8 +108,36 @@ export function Field({ label, error, hint, children }: FieldProps) {
   );
 }
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
-  return <input ref={ref} {...props} className={cx('control', className)} />;
+function clearSearch(input: HTMLInputElement) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  setter?.call(input, '');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.focus();
+}
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, type, value, ...props }, ref) {
+  if (type === 'search') {
+    const filled = typeof value === 'string' && value.length > 0;
+    return (
+      <div className="search-control">
+        <input ref={ref} type="search" value={value} {...props} className={cx('control', filled && 'control--clearable', className)} />
+        {filled && (
+          <button
+            type="button"
+            className="search-control__clear"
+            aria-label="Clear search"
+            onClick={(event) => {
+              const input = event.currentTarget.parentElement?.querySelector('input');
+              if (input instanceof HTMLInputElement) clearSearch(input);
+            }}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    );
+  }
+  return <input ref={ref} type={type} value={value} {...props} className={cx('control', className)} />;
 });
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
@@ -220,7 +259,7 @@ export function Money({
   currency?: string;
 }) {
   const contextCurrency = useCurrency();
-  const resolved = tone ?? (!signed || paise === 0 ? undefined : paise > 0 ? 'positive' : 'negative');
+  const resolved = paise === 0 ? undefined : (tone ?? (signed ? (paise > 0 ? 'positive' : 'negative') : undefined));
   return (
     <span className={cx('money', resolved && `money--${resolved}`, large && 'money--large')}>
       {formatMoney(paise, { signed, currency: currency ?? contextCurrency })}
@@ -228,12 +267,23 @@ export function Money({
   );
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+export function MenuMark({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span className="menu-mark" aria-hidden="true">
+      <Icon size={20} />
+    </span>
+  );
+}
+
+export function PageHeader({ title, description, actions, icon: Icon }: { title: string; description?: ReactNode; actions?: ReactNode; icon?: LucideIcon }) {
   return (
     <div className="page-header">
-      <div>
-        <h1 className="page-title">{title}</h1>
-        {description && <p className="page-description">{description}</p>}
+      <div className={Icon ? 'page-header__lead' : undefined}>
+        {Icon && <MenuMark icon={Icon} />}
+        <div>
+          <h1 className="page-title">{title}</h1>
+          {description && <p className="page-description">{description}</p>}
+        </div>
       </div>
       {actions && <div className="page-header__actions">{actions}</div>}
     </div>
@@ -334,11 +384,14 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  useEffect(() => {
+    if (error) toast.error(error);
+  }, [error]);
+
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <div className="stack">
         <div className="confirm__message">{message}</div>
-        {error && <Alert>{error}</Alert>}
         <div className="actions">
           <Button variant="secondary" onClick={onClose}>
             Cancel

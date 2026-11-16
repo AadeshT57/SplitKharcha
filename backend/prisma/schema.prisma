@@ -64,6 +64,23 @@ enum AlertSeverity {
   HIGH
 }
 
+enum GroupKind {
+  GENERAL
+  TRIP
+  HOME
+}
+
+enum ExpenseState {
+  POSTED
+  DRAFT
+}
+
+enum AdjustmentStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 model User {
   id              String        @id @default(cuid())
   email           String        @unique
@@ -73,6 +90,8 @@ model User {
   googleSub       String?       @unique @map("google_sub")
   // Shown only to members of the user's groups, to build UPI payment links.
   upiId           String?       @map("upi_id")
+  // A name-only guest. They cannot sign in; an invite can later hand their share to a real account.
+  isPlaceholder   Boolean       @default(false) @map("is_placeholder")
   emailReminders  Boolean       @default(true) @map("email_reminders")
   weeklySummary   Boolean       @default(true) @map("weekly_summary")
   lastWeeklySummaryAt DateTime? @map("last_weekly_summary_at")
@@ -113,6 +132,11 @@ model User {
   remindersSent      PaymentReminder[]        @relation("ReminderFrom")
   remindersReceived  PaymentReminder[]        @relation("ReminderTo")
   alertsAcknowledged SecurityAlert[]
+  promisesFrom       PaymentPromise[]         @relation("PromiseFrom")
+  promisesTo         PaymentPromise[]         @relation("PromiseTo")
+  promisesCreated    PaymentPromise[]         @relation("PromiseCreator")
+  adjustmentsRequested SplitAdjustment[]      @relation("AdjustmentRequester")
+  guestInvitations   Invitation[]             @relation("GuestClaim")
 
   @@index([role, status])
   @@index([createdAt])
@@ -186,6 +210,7 @@ model Group {
   name        String
   description String?
   currency    String    @default("INR")
+  kind        GroupKind @default(GENERAL)
   createdById String    @map("created_by_id")
   archivedAt  DateTime? @map("archived_at")
   createdAt   DateTime  @default(now()) @map("created_at")
@@ -198,6 +223,7 @@ model Group {
   invitations Invitation[]
   recurring   RecurringExpense[]
   reminders   PaymentReminder[]
+  promises    PaymentPromise[]
 
   @@index([createdById])
   @@map("groups")
@@ -237,6 +263,10 @@ model Expense {
   items          Json?
   taxTipPaise    Int?      @map("tax_tip_paise")
   recurringExpenseId String? @map("recurring_expense_id")
+  // A draft is an open bill still being filled in at the table. It does not affect balances.
+  state          ExpenseState @default(POSTED)
+  // People ticked as present when an open bill was started. New items begin with this set.
+  draftParticipantIds String[] @default([]) @map("draft_participant_ids")
   idempotencyKey String?   @map("idempotency_key")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
@@ -248,6 +278,8 @@ model Expense {
   splits    ExpenseSplit[]
   attachments ExpenseAttachment[]
   comments  ExpenseComment[]
+  settlements Settlement[]
+  adjustments SplitAdjustment[]
 
   @@unique([groupId, createdById, idempotencyKey])
   @@unique([recurringExpenseId, expenseDate])
@@ -291,10 +323,13 @@ model Settlement {
   respondedById  String?   @map("responded_by_id")
   rejectReason   String?   @map("reject_reason")
   createdById    String   @map("created_by_id")
+  // Set when this repayment is toward one expense, so that bill can show who has paid their share.
+  expenseId      String?  @map("expense_id")
   idempotencyKey String?  @map("idempotency_key")
   createdAt      DateTime @default(now()) @map("created_at")
 
   group     Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  expense   Expense? @relation(fields: [expenseId], references: [id], onDelete: SetNull)
   fromUser  User  @relation("SettlementFrom", fields: [fromUserId], references: [id], onDelete: Restrict)
   toUser    User  @relation("SettlementTo", fields: [toUserId], references: [id], onDelete: Restrict)
   createdBy User  @relation("SettlementCreator", fields: [createdById], references: [id], onDelete: Restrict)
@@ -303,6 +338,7 @@ model Settlement {
   @@unique([groupId, createdById, idempotencyKey])
   @@index([groupId, settledOn])
   @@index([toUserId, status])
+  @@index([expenseId])
   @@map("settlements")
 }
 
@@ -315,10 +351,13 @@ model Invitation {
   maxUses     Int       @default(10) @map("max_uses")
   useCount    Int       @default(0) @map("use_count")
   revokedAt   DateTime? @map("revoked_at")
+  // When set, accepting the invite hands this guest's share in the group to the person who joins.
+  placeholderUserId String? @map("placeholder_user_id")
   createdAt   DateTime  @default(now()) @map("created_at")
 
   group     Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
   invitedBy User  @relation(fields: [invitedById], references: [id], onDelete: Restrict)
+  placeholderUser User? @relation("GuestClaim", fields: [placeholderUserId], references: [id], onDelete: SetNull)
 
   @@index([groupId])
   @@map("invitations")
@@ -428,6 +467,39 @@ model PaymentReminder {
 
   @@index([groupId, fromUserId, toUserId, createdAt])
   @@map("payment_reminders")
+}
+
+model PaymentPromise {
+  id          String   @id @default(cuid())
+  groupId     String   @map("group_id")
+  fromUserId  String   @map("from_user_id")
+  toUserId    String   @map("to_user_id")
+  dueOn       DateTime @map("due_on") @db.Date
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  group     Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  fromUser  User  @relation("PromiseFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser    User  @relation("PromiseTo", fields: [toUserId], references: [id], onDelete: Cascade)
+  createdBy User  @relation("PromiseCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([groupId, fromUserId, toUserId])
+  @@index([fromUserId, dueOn])
+  @@map("payment_promises")
+}
+
+model SplitAdjustment {
+  id            String           @id @default(cuid())
+  expenseId     String           @map("expense_id")
+  requestedById String           @map("requested_by_id")
+  status        AdjustmentStatus @default(PENDING)
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  expense     Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  requestedBy User    @relation("AdjustmentRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+
+  @@index([expenseId, status])
+  @@map("split_adjustments")
 }
 
 model SecurityAlert {

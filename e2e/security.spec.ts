@@ -5,13 +5,13 @@ test('recording the same cash repayment twice is flagged before it is saved', as
   // The seed already has Meera's ₹500 cash repayment to Asha awaiting confirmation.
   await loginAsCustomer(page, 'meera');
   await openGroup(page, 'Goa Trip');
-  await page.getByRole('button', { name: 'Record repayment' }).click();
+  await page.getByRole('button', { name: 'Record payment' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Paid to').selectOption({ label: 'Asha Verma' });
   await dialog.getByLabel(/^Amount/).fill('500');
   await dialog.getByLabel('Paid with').selectOption('CASH');
   await expect(dialog.getByLabel(/transaction ID|reference/i)).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Record repayment' }).click();
+  await dialog.getByRole('button', { name: 'Record payment' }).click();
 
   await expect(dialog.getByText('Check before recording')).toBeVisible();
   await expect(dialog.getByText(/already recorded ₹500\.00 from you to Asha/)).toBeVisible();
@@ -36,7 +36,7 @@ test('a repayment recorded by the payer waits for the recipient to confirm it', 
   await confirmDialog.getByRole('button', { name: 'Yes, I received it' }).click();
   await expect(row.getByText('Awaiting Asha')).toBeHidden();
   await expect(row.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Repayments', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Payments', exact: true })).toBeVisible();
 });
 
 test('a customer turns on two-step verification and can log in with a recovery code', async ({ page }) => {

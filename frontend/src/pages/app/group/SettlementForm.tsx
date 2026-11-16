@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Field, Select, TextField } from '../../../components/ui';
 import { ApiError, api, newIdempotencyKey } from '../../../lib/api';
+import { toast } from '../../../lib/toast';
 import { amountToInput, formatMoney, parseAmount, todayIso } from '../../../lib/format';
 import type { GroupDetail, PaymentMethod, RepaymentWarning } from '../../../lib/types';
 
-export type SettlementPrefill = { fromUserId: string; toUserId: string; amountPaise: number; method?: PaymentMethod };
+export type SettlementPrefill = { fromUserId: string; toUserId: string; amountPaise: number; method?: PaymentMethod; expenseId?: string };
 
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   CASH: 'Cash',
@@ -60,7 +61,6 @@ export function SettlementForm({
   const [method, setMethod] = useState<PaymentMethod | ''>(prefill?.method ?? '');
   const [note, setNote] = useState('');
   const [reference, setReference] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   // Server warnings for the exact values shown; editing anything clears them so they are re-checked.
   const [warnings, setWarnings] = useState<RepaymentWarning[] | null>(null);
@@ -87,13 +87,16 @@ export function SettlementForm({
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     setFieldErrors({});
     const amountPaise = parseAmount(amount, group.currency);
     if (amountPaise === null) return setFieldErrors({ amountPaise: 'Enter an amount like 500 or 499.50.' });
-    if (fromUserId === toUserId) return setError('Payer and recipient must be different people.');
+    if (fromUserId === toUserId) {
+      toast.error('Payer and recipient must be different people.');
+      return;
+    }
     if (!isOwner && fromUserId !== currentUserId && toUserId !== currentUserId) {
-      return setError('You can only record repayments you made or received.');
+      toast.error('You can only record payments you made or received.');
+      return;
     }
     if (!method) return setFieldErrors({ method: 'Choose how it was paid.' });
     if (method === 'UPI' && reference && !/^\d{12}$/.test(reference)) {
@@ -112,6 +115,7 @@ export function SettlementForm({
           note: note || undefined,
           reference: referenceField ? reference.trim() || undefined : undefined,
           acknowledgeWarnings: warnings !== null,
+          ...(prefill?.expenseId ? { expenseId: prefill.expenseId } : {}),
         },
         idempotencyKey,
       });
@@ -121,9 +125,9 @@ export function SettlementForm({
         setWarnings((err.details as { warnings: RepaymentWarning[] }).warnings);
       } else if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
         setFieldErrors(err.fieldErrors());
-        setError(Object.keys(err.fieldErrors()).length ? null : err.message);
+        if (Object.keys(err.fieldErrors()).length === 0) toast.error(err.message);
       } else {
-        setError(err instanceof ApiError ? err.message : 'Could not record the repayment.');
+        toast.error(err instanceof ApiError ? err.message : 'Could not record the payment.');
       }
     } finally {
       setSubmitting(false);
@@ -139,9 +143,9 @@ export function SettlementForm({
     const payer = firstName(fromUserId);
     const recipient = firstName(toUserId);
     if (w.outstandingPaise === 0) {
-      return `${payer === 'you' ? "You don't" : `${payer} doesn't`} owe ${recipient} anything right now, counting repayments still awaiting confirmation.`;
+      return `${payer === 'you' ? "You don't" : `${payer} doesn't`} owe ${recipient} anything right now, counting payments still awaiting confirmation.`;
     }
-    return `${payer === 'you' ? 'You owe' : `${payer} owes`} ${recipient} ${formatMoney(w.outstandingPaise, { currency: group.currency })} right now, counting repayments still awaiting confirmation. Recording more means ${recipient} will owe the difference back.`;
+    return `${payer === 'you' ? 'You owe' : `${payer} owes`} ${recipient} ${formatMoney(w.outstandingPaise, { currency: group.currency })} right now, counting payments still awaiting confirmation. Recording more means ${recipient} will owe the difference back.`;
   }
 
   const options = group.members.map((m) => (
@@ -152,8 +156,7 @@ export function SettlementForm({
 
   return (
     <form onSubmit={onSubmit} className="stack" noValidate>
-      <Alert tone="info">This records a repayment made outside SplitKharcha. No money is moved.</Alert>
-      {error && <Alert>{error}</Alert>}
+      <Alert tone="info">This records a payment made outside SplitKharcha. No money is moved.</Alert>
       <div className="grid-2">
         <Field label="Paid by">
           {({ id }) => (
@@ -246,7 +249,7 @@ export function SettlementForm({
           Cancel
         </Button>
         <Button type="submit" variant={warnings ? 'danger' : 'primary'} loading={submitting}>
-          {warnings ? 'Record anyway' : 'Record repayment'}
+          {warnings ? 'Record anyway' : 'Record payment'}
         </Button>
       </div>
     </form>

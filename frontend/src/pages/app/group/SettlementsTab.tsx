@@ -2,6 +2,7 @@ import { BellRing, Check, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Alert, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Modal, Money, PaginationControls, Spinner, TextField } from '../../../components/ui';
 import { ApiError, api, errorMessage } from '../../../lib/api';
+import { toast } from '../../../lib/toast';
 import { formatDate, formatMoney as formatAmount } from '../../../lib/format';
 import type { GroupDetail, Pagination, PaymentMethod, Settlement } from '../../../lib/types';
 import { useApi } from '../../../lib/useApi';
@@ -36,7 +37,6 @@ export function SettlementsTab({ group, refreshKey, onChanged }: { group: GroupD
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [toConfirm, setToConfirm] = useState<Settlement | null>(null);
-  const [notice, setNotice] = useState<{ tone: 'success' | 'info'; text: string } | null>(null);
 
   async function confirm() {
     if (!toConfirm) return;
@@ -55,21 +55,16 @@ export function SettlementsTab({ group, refreshKey, onChanged }: { group: GroupD
 
   async function askToConfirm(s: Settlement) {
     setBusyId(s.id);
-    setActionError(null);
-    setNotice(null);
     try {
       await api(`/groups/${group.id}/settlements/${s.id}/ask-to-confirm`, { method: 'POST' });
-      setNotice({ tone: 'success', text: `We emailed ${s.toUser.name} to confirm the ${formatMoney(s.amountPaise)} repayment.` });
+      toast.success(`We emailed ${s.toUser.name} to confirm the ${formatMoney(s.amountPaise)} payment.`);
       reload();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'ASK_TO_CONFIRM_TOO_SOON') {
         const retryAt = (err.details as { retryAt?: string } | undefined)?.retryAt;
-        setNotice({
-          tone: 'info',
-          text: `${s.toUser.name} was emailed recently. You can ask again${retryAt ? ` after ${new Date(retryAt).toLocaleString()}` : ' tomorrow'}.`,
-        });
+        toast.info(`${s.toUser.name} was emailed recently. You can ask again${retryAt ? ` after ${new Date(retryAt).toLocaleString()}` : ' tomorrow'}.`);
       } else {
-        setActionError(errorMessage(err));
+        toast.error(errorMessage(err));
       }
     } finally {
       setBusyId(null);
@@ -87,30 +82,28 @@ export function SettlementsTab({ group, refreshKey, onChanged }: { group: GroupD
       setReason('');
       onChanged();
     } catch (err) {
-      setActionError(errorMessage(err));
+      toast.error(errorMessage(err));
     } finally {
       setBusyId(null);
     }
   }
 
-  if (loading && !data) return <Spinner label="Loading repayments…" />;
+  if (loading && !data) return <Spinner label="Loading payments…" />;
   if (error) return <ErrorState message={error.message} onRetry={reload} />;
   if (!data) return null;
 
   if (data.settlements.length === 0) {
-    return <EmptyState title="No repayments yet" description="When someone pays back what they owe, record it here so balances stay accurate." />;
+    return <EmptyState title="No payments yet" description="When someone pays what they owe, record it here so balances stay accurate." />;
   }
 
   return (
     <>
       {data.awaitingYou > 0 && (
         <Alert tone="warning">
-          {data.awaitingYou === 1 ? 'One repayment is' : `${data.awaitingYou} repayments are`} waiting for you to confirm. Check that you
+          {data.awaitingYou === 1 ? 'One payment is' : `${data.awaitingYou} payments are`} waiting for you to confirm. Check that you
           actually received the money (in your account, or in hand for cash), then confirm it so balances update.
         </Alert>
       )}
-      {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
-      {actionError && !toReject && !toConfirm && <Alert>{actionError}</Alert>}
       <ul className="panel-list">
         {data.settlements.map((s) => (
           <li key={s.id} className={s.status === 'CONFIRMED' ? 'list-item' : `list-item list-item--${s.status.toLowerCase()}`}>
@@ -154,7 +147,7 @@ export function SettlementsTab({ group, refreshKey, onChanged }: { group: GroupD
                 </Button>
               )}
               {s.canDelete && (
-                <Button variant="ghost" onClick={() => setToDelete(s)} aria-label={`Delete repayment of ${formatMoney(s.amountPaise)}`}>
+                <Button variant="ghost" onClick={() => setToDelete(s)} aria-label={`Delete payment of ${formatMoney(s.amountPaise)}`}>
                   Delete
                 </Button>
               )}
@@ -174,12 +167,11 @@ export function SettlementsTab({ group, refreshKey, onChanged }: { group: GroupD
         title="Mark as not received?"
       >
         <form onSubmit={reject} className="stack" noValidate>
-          {actionError && <Alert>{actionError}</Alert>}
           <p className="text-sm">
-            {toReject && `${toReject.fromUser.name} will be told the ${formatMoney(toReject.amountPaise)} repayment didn’t reach you. Balances won’t change.`}
+            {toReject && `${toReject.fromUser.name} will be told the ${formatMoney(toReject.amountPaise)} payment didn’t reach you. Balances won’t change.`}
           </p>
           <p className="text-sm muted">
-            This can’t be changed later. If the money does arrive afterwards, it can be recorded again as a new repayment.
+            This can’t be changed later. If the money does arrive afterwards, it can be recorded again as a new payment.
           </p>
           <TextField label="Note for them (optional)" maxLength={280} placeholder="Not in my account yet" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="actions">
@@ -212,7 +204,7 @@ export function SettlementsTab({ group, refreshKey, onChanged }: { group: GroupD
 
       <ConfirmDialog
         open={toDelete !== null}
-        title="Delete repayment?"
+        title="Delete payment?"
         message={
           toDelete &&
           (toDelete.status === 'CONFIRMED'

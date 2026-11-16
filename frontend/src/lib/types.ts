@@ -11,6 +11,7 @@ export type CurrentUser = {
   status: AccountStatus;
   emailVerified: boolean;
   mfaEnabled: boolean;
+  createdAt?: string;
   permissions: string[];
 };
 
@@ -25,20 +26,23 @@ export type GroupSummary = {
   archivedAt: string | null;
   createdAt: string;
   currency: string;
+  kind: 'GENERAL' | 'TRIP' | 'HOME';
   myRole: GroupRole;
   memberCount: number;
   expenseCount: number;
   totalSpentPaise: number;
   myBalancePaise: number;
+  paymentsWaiting: number;
 };
 
-export type GroupMember = { id: string; name: string; email: string; role: GroupRole; joinedAt: string };
+export type GroupMember = { id: string; name: string; email: string | null; isGuest?: boolean; role: GroupRole; joinedAt: string };
 
 export type GroupDetail = {
   id: string;
   name: string;
   description: string | null;
   currency: string;
+  kind: 'GENERAL' | 'TRIP' | 'HOME';
   archivedAt: string | null;
   createdAt: string;
   createdBy: UserRef;
@@ -69,6 +73,10 @@ export type Expense = {
   commentCount: number;
   expenseDate: string;
   splitType: SplitType;
+  state?: 'POSTED' | 'DRAFT';
+  draftParticipantIds?: string[];
+  coverage?: Array<{ userId: string; sharePaise: number; paidPaise: number; pendingPaise: number }>;
+  adjustments?: Array<{ id: string; status: 'PENDING' | 'ACCEPTED' | 'DECLINED'; createdAt: string; requestedBy: UserRef }>;
   paidBy: UserRef;
   createdBy: UserRef;
   createdAt: string;
@@ -199,6 +207,19 @@ export type CustomerDashboard = {
   groups: Array<{ id: string; name: string; archived: boolean; currency: string; netPaise: number }>;
   monthlySpending: Array<{ month: string; yourSharePaise: number; youPaidPaise: number }>;
   categoryBreakdown: Array<{ category: string; yourSharePaise: number }>;
+  categoryThisMonth: Array<{ category: string; yourSharePaise: number }>;
+  youOwe: Array<{
+    groupId: string;
+    groupName: string;
+    currency: string;
+    toUserId: string;
+    toName: string;
+    amountPaise: number;
+    toUpiId: string | null;
+    openSince: string | null;
+    dueOn: string | null;
+  }>;
+  awaitingYou: Array<{ id: string; groupId: string; groupName: string; currency: string; fromName: string; amountPaise: number }>;
   recentExpenses: Array<{
     id: string;
     groupId: string;

@@ -61,7 +61,7 @@ export function GroupReportPage() {
             <div>
               <dt>Repaid</dt>
               <dd>
-                <Money paise={data.totals.settlementsPaise} /> <span className="muted">({data.totals.settlementCount} repayments)</span>
+                <Money paise={data.totals.settlementsPaise} /> <span className="muted">({data.totals.settlementCount} payments)</span>
               </dd>
             </div>
           </dl>
@@ -145,7 +145,7 @@ export function GroupReportPage() {
 
         {data.settlements.length > 0 && (
           <section className="report__section">
-            <h2 className="section-title">Repayments</h2>
+            <h2 className="section-title">Payments</h2>
             <table className="table table--stack">
               <thead>
                 <tr>

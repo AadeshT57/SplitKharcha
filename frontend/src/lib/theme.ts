@@ -14,9 +14,9 @@ export function useThemeChoice(): ThemeChoice {
   return useSyncExternalStore(subscribe, getThemeChoice);
 }
 
-/** Per-tab storage: every new tab starts dark, while a reload keeps the tab's choice. */
+/** Per-tab storage: a new visit starts in light mode, while a reload keeps that tab's choice. */
 const STORAGE_KEY = 'sk-theme';
-const DEFAULT_CHOICE: ThemeChoice = 'dark';
+const DEFAULT_CHOICE: ThemeChoice = 'light';
 const media = () => window.matchMedia('(prefers-color-scheme: dark)');
 
 export function getThemeChoice(): ThemeChoice {

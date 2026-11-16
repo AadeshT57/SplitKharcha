@@ -176,6 +176,45 @@
   border-color: var(--negative);
 }
 
+.control[type='search']::-webkit-search-cancel-button,
+.control[type='search']::-webkit-search-decoration {
+  display: none;
+  appearance: none;
+}
+
+.search-control {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.search-control .control--clearable {
+  padding-right: 2.5rem;
+}
+
+.search-control__clear {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-60);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.search-control__clear:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
+
 textarea.control {
   min-height: 5rem;
   resize: vertical;
@@ -256,18 +295,26 @@ textarea.control {
   box-shadow: var(--shadow-sm);
 }
 
-/* Balance fades: a soft tint behind cards and rows that show money owed or owing. */
-.card:has(.stat-card__value .money--positive) {
-  background: var(--positive-fade), var(--surface);
-}
-.card:has(.stat-card__value .money--negative) {
-  background: var(--negative-fade), var(--surface);
-}
-.list-item:has(.money--positive) {
+/* Even tint behind amounts that are owed or owing. */
+.card:has(.stat-card__value .money--positive),
+.list > li:has(.money--positive) {
   background: var(--positive-fade);
 }
-.list-item:has(.money--negative) {
+.card:has(.stat-card__value .money--negative),
+.list > li:has(.money--negative) {
   background: var(--negative-fade);
+}
+
+/* Stretch the tint to the card edges. The extra padding keeps the text where it was. */
+.card > .list > li:has(.money--positive),
+.card > .list > li:has(.money--negative) {
+  margin-inline: calc(-1 * var(--space-5));
+  padding-inline: var(--space-5);
+}
+.card--compact > .list > li:has(.money--positive),
+.card--compact > .list > li:has(.money--negative) {
+  margin-inline: calc(-1 * var(--space-4));
+  padding-inline: var(--space-4);
 }
 
 .card--compact {
@@ -312,6 +359,167 @@ textarea.control {
   border-color: var(--warning);
   background: var(--warning-15);
   color: var(--ink);
+}
+
+/* ── Toasts: a full-width bar over the top header ─────────────────────────── */
+
+.toaster,
+.toaster:not(:popover-open),
+.toaster:popover-open {
+  position: fixed;
+  z-index: 80;
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: hidden;
+  transform: none;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 3.75rem;
+  margin: 0;
+  padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-3), env(safe-area-inset-right));
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-solid);
+  color: var(--ink);
+  box-shadow: none;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  justify-content: flex-start;
+  pointer-events: auto;
+  animation: toast-in 420ms ease;
+}
+
+.toast--leaving {
+  animation: toast-out 320ms ease forwards;
+}
+
+.toast--success {
+  background: #15803d;
+  color: #fff;
+}
+.toast--error {
+  background: #dc2626;
+  color: #fff;
+}
+.toast--info {
+  background: var(--surface-solid);
+  color: var(--ink);
+}
+.toast--warning {
+  background: #d97706;
+  color: #fff;
+}
+
+.toast__icon {
+  display: inline-grid;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.toast--info .toast__icon {
+  background: var(--subtle);
+}
+
+.toast__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-align: left;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.toast__action {
+  flex-shrink: 0;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.toast__action:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.toast__close {
+  display: inline-grid;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+}
+
+.toast__close:hover {
+  background: rgb(255 255 255 / 0.18);
+  color: inherit;
+}
+
+.toast--info .toast__close:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes toast-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.skeleton__row {
+  height: 2.75rem;
+  border-radius: var(--radius);
+  background: var(--subtle);
 }
 
 /* ── Badge ─────────────────────────────────────────────────────────────────── */
@@ -384,6 +592,24 @@ textarea.control {
 
 /* ── Page header ───────────────────────────────────────────────────────────── */
 
+.menu-mark {
+  display: grid;
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: var(--primary-15);
+  color: var(--accent-text);
+}
+
+.page-header__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 .page-header {
   display: flex;
   flex-direction: column;
@@ -396,6 +622,10 @@ textarea.control {
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
+  }
+
+  .page-header:has(.menu-mark) {
+    align-items: center;
   }
 }
 

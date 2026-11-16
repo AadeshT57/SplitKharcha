@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react';
-import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { Alert, Button, Field, Input, Select, TextField, Textarea } from '../../../components/ui';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Button, Field, Input, Select, TextField, Textarea } from '../../../components/ui';
+import { toast } from '../../../lib/toast';
 import { ApiError, api, errorMessage, newIdempotencyKey } from '../../../lib/api';
 import {
   CURRENCY_CODES,
@@ -14,7 +15,9 @@ import {
   titleCase,
   todayIso,
 } from '../../../lib/format';
+import { clearExpenseDraft, readExpenseDraft, writeExpenseDraft } from '../../../lib/localPrefs';
 import { EXPENSE_CATEGORIES, type Expense, type GroupDetail, type SplitType } from '../../../lib/types';
+import { useApi } from '../../../lib/useApi';
 
 type Person = { id: string; name: string };
 type ItemDraft = { key: string; name: string; amount: string; participantIds: Set<string> };
@@ -58,13 +61,16 @@ export function ExpenseForm({
     return [...map.values()];
   }, [group.members, expense]);
   const memberIds = group.members.map((m) => m.id);
+  const savedDraft = expense ? null : readExpenseDraft(group.id);
+  const recent = useApi<{ expenses: Expense[] }>(expense ? null : `/groups/${group.id}/expenses?pageSize=1&sort=date_desc`);
 
   const [idempotencyKey] = useState(newIdempotencyKey);
-  const [description, setDescription] = useState(expense?.description ?? '');
-  const [amount, setAmount] = useState(expense && !expense.foreign ? amountToInput(expense.amountPaise, currency) : '');
-  const [expenseDate, setExpenseDate] = useState(expense?.expenseDate ?? todayIso());
-  const [category, setCategory] = useState(expense?.category ?? 'OTHER');
-  const [paidById, setPaidById] = useState(expense?.paidBy.id ?? currentUserId);
+  const [description, setDescription] = useState(expense?.description ?? savedDraft?.description ?? '');
+  const [amount, setAmount] = useState(expense && !expense.foreign ? amountToInput(expense.amountPaise, currency) : (savedDraft?.amount ?? ''));
+  const [expenseDate, setExpenseDate] = useState(expense?.expenseDate ?? savedDraft?.expenseDate ?? todayIso());
+  const [category, setCategory] = useState(expense?.category ?? savedDraft?.category ?? 'OTHER');
+  const [paidById, setPaidById] = useState(expense?.paidBy.id ?? savedDraft?.paidById ?? currentUserId);
+  const [more, setMore] = useState(Boolean(expense));
   const [notes, setNotes] = useState(expense?.notes ?? '');
   const [splitType, setSplitType] = useState<SplitType>(expense?.splitType ?? 'EQUAL');
 
@@ -113,12 +119,28 @@ export function ExpenseForm({
   );
   const [taxTip, setTaxTip] = useState(expense?.taxTipPaise ? amountToInput(expense.taxTipPaise, currency) : '');
 
+  useEffect(() => {
+    if (expense) return;
+    writeExpenseDraft(group.id, { description, amount, expenseDate, paidById, category });
+  }, [expense, group.id, description, amount, expenseDate, paidById, category]);
+
+  function applyLast() {
+    const last = recent.data?.expenses[0];
+    if (!last) return;
+    setDescription(last.description);
+    setAmount(last.foreign ? '' : amountToInput(last.amountPaise, currency));
+    setCategory(last.category ?? 'OTHER');
+    setPaidById(last.paidBy.id);
+    setSplitType(last.splitType);
+    if (last.splitType !== 'EQUAL' || last.foreign) setMore(true);
+    toast.success('Filled from your last expense. Check the amount and date.');
+  }
+
   const [repeat, setRepeat] = useState(false);
   const [frequency, setFrequency] = useState<'WEEKLY' | 'MONTHLY'>('MONTHLY');
   const [endDate, setEndDate] = useState('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const parseOptional = (raw: string | undefined) => {
@@ -198,7 +220,6 @@ export function ExpenseForm({
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setFormError(null);
     const errs: Record<string, string> = {};
     if (!description.trim()) errs['description'] = 'Describe the expense';
     if (splitType !== 'ITEMIZED') {
@@ -214,7 +235,7 @@ export function ExpenseForm({
     if (repeat && endDate && endDate < expenseDate) errs['endDate'] = 'End date must be after the first date';
     setErrors(errs);
     const { split, error } = buildSplit();
-    if (error) setFormError(error);
+    if (error) toast.error(error);
     if (Object.keys(errs).length > 0 || error) return;
 
     setSubmitting(true);
@@ -225,6 +246,7 @@ export function ExpenseForm({
           method: 'POST',
           body: { ...base, amountPaise: totalMinor, frequency, startDate: expenseDate, endDate: endDate || undefined },
         });
+        clearExpenseDraft(group.id);
         onSaved(null);
         return;
       }
@@ -237,6 +259,7 @@ export function ExpenseForm({
       const res = expense
         ? await api<{ expense: Expense }>(`/groups/${group.id}/expenses/${expense.id}`, { method: 'PUT', body })
         : await api<{ expense: Expense }>(`/groups/${group.id}/expenses`, { method: 'POST', body, idempotencyKey });
+      clearExpenseDraft(group.id);
       onSaved(res.expense);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -248,9 +271,9 @@ export function ExpenseForm({
           rate: fields['foreign.rate'] ?? '',
           endDate: fields['endDate'] ?? '',
         });
-        setFormError(err.code === 'VALIDATION_ERROR' ? 'Please check the highlighted fields.' : err.message);
+        toast.error(err.code === 'VALIDATION_ERROR' ? 'Please check the highlighted fields.' : err.message);
       } else {
-        setFormError('Could not save the expense. Please try again.');
+        toast.error('Could not save the expense. Please try again.');
       }
     } finally {
       setSubmitting(false);
@@ -286,7 +309,6 @@ export function ExpenseForm({
 
   return (
     <form onSubmit={onSubmit} className="stack" noValidate>
-      {formError && <Alert>{formError}</Alert>}
       <TextField label="Description" maxLength={140} value={description} onChange={(e) => setDescription(e.target.value)} error={errors['description'] || undefined} autoFocus />
 
       <div className="grid-2">
@@ -311,13 +333,13 @@ export function ExpenseForm({
         />
       </div>
 
-      {splitType !== 'ITEMIZED' && (
+      {more && splitType !== 'ITEMIZED' && (
         <label className="row">
           <input type="checkbox" className="checkbox" checked={isForeign} onChange={(e) => toggleForeign(e.target.checked)} />
           Paid in another currency
         </label>
       )}
-      {isForeign && splitType !== 'ITEMIZED' && (
+      {more && isForeign && splitType !== 'ITEMIZED' && (
         <div className="grid-3">
           <Field label="Currency">
             {({ id }) => (
@@ -345,7 +367,7 @@ export function ExpenseForm({
           />
         </div>
       )}
-      {isForeign && splitType !== 'ITEMIZED' && (
+      {more && isForeign && splitType !== 'ITEMIZED' && (
         <div className="rate-live">
           <Button variant="ghost" onClick={() => void fetchLiveRate(foreignCurrency)} loading={rateStatus?.tone === 'loading'}>
             {rateStatus?.tone !== 'loading' && <RefreshCw size={16} aria-hidden="true" />}
@@ -384,6 +406,19 @@ export function ExpenseForm({
         </Field>
       </div>
 
+      <div className="row">
+        {!expense && recent.data?.expenses[0] && (
+          <Button type="button" variant="ghost" onClick={applyLast}>
+            Use the last expense
+          </Button>
+        )}
+        <Button type="button" variant="ghost" onClick={() => setMore((open) => !open)}>
+          {more ? 'Fewer options' : 'More options'}
+        </Button>
+      </div>
+
+      {more ? (
+      <>
       <fieldset className="fieldset">
         <legend>Split</legend>
         <div role="radiogroup" aria-label="Split type" className="segmented segmented--wrap">
@@ -530,6 +565,8 @@ export function ExpenseForm({
       )}
 
       <Field label="Notes (optional)">{({ id }) => <Textarea id={id} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
+      </>
+      ) : null}
 
       <div className="actions">
         <Button variant="secondary" onClick={onCancel}>

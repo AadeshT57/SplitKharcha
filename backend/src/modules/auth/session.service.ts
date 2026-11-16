@@ -23,6 +23,7 @@ export type AuthContext = {
     status: AccountStatus;
     emailVerifiedAt: Date | null;
     mfaEnabled: boolean;
+    createdAt: Date;
   };
 };
 
@@ -52,7 +53,7 @@ export async function resolveSession(token: string): Promise<AuthContext | null>
     where: { tokenHash: hashToken(token) },
     include: {
       user: {
-        select: { id: true, email: true, name: true, role: true, status: true, emailVerifiedAt: true, mfaEnabledAt: true },
+        select: { id: true, email: true, name: true, role: true, status: true, emailVerifiedAt: true, mfaEnabledAt: true, createdAt: true },
       },
     },
   });

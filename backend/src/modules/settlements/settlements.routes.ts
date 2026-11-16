@@ -127,6 +127,7 @@ const settlementBodySchema = z
     reference: referenceSchema.optional(),
     // Set after the caller has seen and accepted duplicate / overpayment warnings.
     acknowledgeWarnings: z.boolean().default(false),
+    expenseId: idParam.optional(),
   })
   .refine((v) => v.fromUserId !== v.toUserId, { message: 'Payer and recipient must be different people', path: ['toUserId'] })
   .superRefine((v, ctx) => {
@@ -230,6 +231,10 @@ settlementsRouter.post('/', requireGroupPermission('settlement.create'), require
     settlement = await prisma.$transaction(async (tx) => {
       await lockWritableGroup(tx, membership.groupId);
       await assertActiveMembers(tx, membership.groupId, [body.fromUserId, body.toUserId]);
+      if (body.expenseId) {
+        const bill = await tx.expense.findFirst({ where: { id: body.expenseId, groupId: membership.groupId, state: 'POSTED' }, select: { id: true } });
+        if (!bill) throw badRequest('EXPENSE_NOT_FOUND', 'That expense is not in this group');
+      }
       await assertReferenceUnused(tx, body);
       if (!body.acknowledgeWarnings) {
         const warnings = await repaymentWarnings(tx, membership.groupId, body);
@@ -248,6 +253,7 @@ settlementsRouter.post('/', requireGroupPermission('settlement.create'), require
           method: body.method,
           note: body.note || null,
           reference: body.reference ?? null,
+          expenseId: body.expenseId ?? null,
           status: recordedByRecipient ? 'CONFIRMED' : 'PENDING',
           ...(recordedByRecipient ? { respondedAt: now, respondedById: auth.user.id } : {}),
           createdById: auth.user.id,

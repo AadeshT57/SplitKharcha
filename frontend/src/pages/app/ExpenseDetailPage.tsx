@@ -3,14 +3,17 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { usePageTitle } from '../../components/DocumentTitle';
-import { Alert, Badge, Button, CategoryBadge, Card, ConfirmDialog, ErrorState, Modal, Money, SectionTitle, Spinner } from '../../components/ui';
+import { Alert, Badge, Button, CategoryBadge, Card, ConfirmDialog, ErrorState, Input, Modal, Money, SectionTitle, Spinner } from '../../components/ui';
 import { CurrencyContext } from '../../lib/currency';
 import { api, errorMessage } from '../../lib/api';
-import { formatDate, formatDateTime, formatMoney, formatPercent } from '../../lib/format';
+import { undoable } from '../../lib/undo';
+import { toast } from '../../lib/toast';
+import { formatDate, formatDateTime, formatMoney, formatPercent, parseAmount } from '../../lib/format';
 import type { Expense, GroupDetail, SplitType } from '../../lib/types';
 import { useApi } from '../../lib/useApi';
 import { CommentsCard, ReceiptsCard } from './ExpenseExtras';
 import { ExpenseForm } from './group/ExpenseForm';
+import { SettlementForm, type SettlementPrefill } from './group/SettlementForm';
 
 export function ExpenseDetailPage() {
   const { groupId = '', expenseId = '' } = useParams();
@@ -20,8 +23,7 @@ export function ExpenseDetailPage() {
   const groupQuery = useApi<{ group: GroupDetail }>(`/groups/${groupId}`);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [settle, setSettle] = useState<SettlementPrefill | null>(null);
   usePageTitle(expenseQuery.data?.expense.description ?? null);
 
   if (expenseQuery.loading && !expenseQuery.data) return <Spinner label="Loading expense…" />;
@@ -61,6 +63,7 @@ export function ExpenseDetailPage() {
             {expense.category && <CategoryBadge category={expense.category} />}
             <Badge tone="accent">{SPLIT_BADGES[expense.splitType]}</Badge>
             {expense.recurringExpenseId && <Badge>Repeating</Badge>}
+            {expense.state === 'DRAFT' && <Badge tone="accent">Open bill</Badge>}
           </div>
         </div>
         {expense.canEdit && (
@@ -74,6 +77,20 @@ export function ExpenseDetailPage() {
           </div>
         )}
       </div>
+
+      {expense.state === 'DRAFT' && group && (
+        <OpenBillEditor expense={expense} group={group} onChanged={expenseQuery.reload} />
+      )}
+      {expense.state !== 'DRAFT' && group && (
+        <BillShares
+          expense={expense}
+          group={group}
+          currentUserId={user.id}
+          readOnly={readOnly}
+          onChanged={expenseQuery.reload}
+          onSettle={setSettle}
+        />
+      )}
 
       <div className="columns">
         <Card>
@@ -181,8 +198,23 @@ export function ExpenseDetailPage() {
 
       <div className="columns section-gap">
         <ReceiptsCard base={base} canUpload={canUploadReceipts} readOnly={readOnly} onChanged={expenseQuery.reload} />
-        <CommentsCard base={base} readOnly={readOnly} />
+        <CommentsCard base={base} readOnly={readOnly} members={group?.members ?? []} />
       </div>
+
+      {group && settle && (
+        <Modal open onClose={() => setSettle(null)} title="Record a payment">
+          <SettlementForm
+            group={group}
+            currentUserId={user.id}
+            prefill={settle}
+            onCancel={() => setSettle(null)}
+            onSaved={() => {
+              setSettle(null);
+              expenseQuery.reload();
+            }}
+          />
+        </Modal>
+      )}
 
       {group && (
         <Modal open={editing} onClose={() => setEditing(false)} title="Edit expense" wide>
@@ -202,27 +234,227 @@ export function ExpenseDetailPage() {
       <ConfirmDialog
         open={deleting}
         title="Delete this expense?"
-        message="Balances for everyone involved will be recalculated. This cannot be undone."
+        message="Balances will be recalculated. You can undo this for a few seconds."
         confirmLabel="Delete expense"
         danger
-        loading={busy}
-        error={error}
-        onClose={() => {
+        onClose={() => setDeleting(false)}
+        onConfirm={() => {
           setDeleting(false);
-          setError(null);
-        }}
-        onConfirm={async () => {
-          setBusy(true);
-          try {
-            await api(`/groups/${groupId}/expenses/${expenseId}`, { method: 'DELETE' });
-            navigate(`/app/groups/${groupId}`, { replace: true });
-          } catch (err) {
-            setError(errorMessage(err));
-            setBusy(false);
-          }
+          undoable(`expense-${expenseId}`, 'Expense will be deleted.', () => {
+            void api(`/groups/${groupId}/expenses/${expenseId}`, { method: 'DELETE' })
+              .then(() => navigate(`/app/groups/${groupId}`, { replace: true }))
+              .catch((err: unknown) => toast.error(errorMessage(err)));
+          });
         }}
       />
     </CurrencyContext.Provider>
+  );
+}
+
+function BillShares({
+  expense,
+  group,
+  currentUserId,
+  readOnly,
+  onChanged,
+  onSettle,
+}: {
+  expense: Expense;
+  group: GroupDetail;
+  currentUserId: string;
+  readOnly: boolean;
+  onChanged: () => void;
+  onSettle: (prefill: SettlementPrefill) => void;
+}) {
+  const [onlyFor, setOnlyFor] = useState(group.members[0]?.id ?? '');
+  const rows = expense.coverage ?? expense.splits.map((split) => ({ userId: split.userId, sharePaise: split.sharePaise, paidPaise: 0, pendingPaise: 0 }));
+  const mine = rows.find((row) => row.userId === currentUserId);
+  const pending = (expense.adjustments ?? []).filter((item) => item.status === 'PENDING');
+
+  return (
+    <Card className="card--compact stack-sm section-head">
+      <SectionTitle subtitle="Who has paid their share of this bill.">This bill</SectionTitle>
+      <ul className="list">
+          {rows.map((row) => {
+            const name = expense.splits.find((split) => split.userId === row.userId)?.name ?? 'Someone';
+            const remaining = Math.max(0, row.sharePaise - row.paidPaise - row.pendingPaise);
+            const label = row.userId === expense.paidBy.id ? 'Paid the bill' : remaining === 0 ? 'Paid' : row.paidPaise > 0 || row.pendingPaise > 0 ? 'Partly paid' : 'Still open';
+            return (
+              <li key={row.userId} className="list-item list-item--nowrap">
+                <span>
+                  <span className="item-title">{name}</span>
+                  <span className="caption">{label}</span>
+                </span>
+                <span className="text-right text-sm">
+                  <Money paise={row.sharePaise} />
+                  {row.userId !== expense.paidBy.id && remaining > 0 && row.userId === currentUserId && !readOnly && (
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => onSettle({ fromUserId: currentUserId, toUserId: expense.paidBy.id, amountPaise: remaining, expenseId: expense.id })}
+                    >
+                      Record {formatMoney(remaining, { currency: expense.currency })}
+                    </button>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+      </ul>
+      {!readOnly && expense.canEdit && (
+        <div className="row">
+          <label className="row text-sm">
+            This was only for
+            <select className="control" value={onlyFor} onChange={(e) => setOnlyFor(e.target.value)}>
+              {group.members.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void api(`/groups/${group.id}/expenses/${expense.id}/only-for`, { method: 'POST', body: { userId: onlyFor } }).then(
+                () => {
+                  toast.success('This bill is now entirely theirs.');
+                  onChanged();
+                },
+                (err: unknown) => toast.error(errorMessage(err)),
+              );
+            }}
+          >
+            Update split
+          </Button>
+        </div>
+      )}
+      {!readOnly && mine && mine.sharePaise > 0 && rows.filter((row) => row.sharePaise > 0).length > 1 && (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            void api(`/groups/${group.id}/expenses/${expense.id}/leave-out`, { method: 'POST' }).then(
+              () => {
+                toast.success('Asked to be taken off this bill.');
+                onChanged();
+              },
+              (err: unknown) => toast.error(errorMessage(err)),
+            );
+          }}
+        >
+          I wasn’t part of this
+        </Button>
+      )}
+      {expense.canEdit &&
+        pending.map((item) => (
+          <div key={item.id} className="row-between">
+            <span className="text-sm">{item.requestedBy.name} says they were not part of this.</span>
+            <span className="row">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  void api(`/groups/${group.id}/expenses/${expense.id}/adjustments/${item.id}/accept`, { method: 'POST' }).then(
+                    () => onChanged(),
+                    (err: unknown) => toast.error(errorMessage(err)),
+                  );
+                }}
+              >
+                Take them off
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  void api(`/groups/${group.id}/expenses/${expense.id}/adjustments/${item.id}/decline`, { method: 'POST' }).then(
+                    () => onChanged(),
+                    (err: unknown) => toast.error(errorMessage(err)),
+                  );
+                }}
+              >
+                Keep them on
+              </Button>
+            </span>
+          </div>
+        ))}
+    </Card>
+  );
+}
+
+function OpenBillEditor({ expense, group, onChanged }: { expense: Expense; group: GroupDetail; onChanged: () => void }) {
+  const [items, setItems] = useState(expense.items ?? []);
+  const [name, setName] = useState('');
+  const [amount, setAmount] = useState('');
+  const here = (expense.draftParticipantIds ?? []).filter((id) => group.members.some((member) => member.id === id));
+  const [people, setPeople] = useState<string[]>(here.length > 0 ? here : group.members.map((member) => member.id));
+
+  function save(next = items) {
+    void api(`/groups/${group.id}/expenses/${expense.id}/bill`, { method: 'PATCH', body: { items: next } }).then(
+      () => onChanged(),
+      (err: unknown) => toast.error(errorMessage(err)),
+    );
+  }
+
+  return (
+    <Card className="card--compact stack-sm section-head">
+      <SectionTitle subtitle="Each person ticks what they had. Lock the bill when the check arrives.">Open bill</SectionTitle>
+      <ul className="stack-sm">
+        {items.map((item, index) => (
+          <li key={`${item.name}-${index}`} className="text-sm">
+            {item.name} · <Money paise={item.amountPaise} /> · {item.participantIds.length} people
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        <Input aria-label="Item" placeholder="Item" value={name} onChange={(e) => setName(e.target.value)} />
+        <Input aria-label="Amount" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </div>
+      <div className="row">
+        {group.members.map((member) => (
+          <label key={member.id} className="row text-sm">
+            <input
+              type="checkbox"
+              className="checkbox"
+              checked={people.includes(member.id)}
+              onChange={(e) => setPeople((current) => (e.target.checked ? [...current, member.id] : current.filter((id) => id !== member.id)))}
+            />
+            {member.name}
+          </label>
+        ))}
+      </div>
+      <div className="row">
+        <Button
+          variant="secondary"
+          onClick={() => {
+            const paise = parseAmount(amount, group.currency);
+            if (!name.trim() || !paise || people.length === 0) {
+              toast.error('Name the item, enter an amount, and choose who had it.');
+              return;
+            }
+            const next = [...items, { name: name.trim(), amountPaise: paise, participantIds: people }];
+            setItems(next);
+            setName('');
+            setAmount('');
+            save(next);
+          }}
+        >
+          Add item
+        </Button>
+        {expense.canEdit && (
+          <Button
+            onClick={() => {
+              void api(`/groups/${group.id}/expenses/${expense.id}/lock`, { method: 'POST' }).then(
+                () => {
+                  toast.success('Bill locked.');
+                  onChanged();
+                },
+                (err: unknown) => toast.error(errorMessage(err)),
+              );
+            }}
+          >
+            Lock bill
+          </Button>
+        )}
+      </div>
+    </Card>
   );
 }
 

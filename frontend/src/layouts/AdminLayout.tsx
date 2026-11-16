@@ -7,11 +7,11 @@ const SECTIONS: NavSection[] = [
   {
     title: 'Administration',
     items: [
-      { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard },
-      { to: '/admin/users', label: 'Users', icon: Users },
-      { to: '/admin/alerts', label: 'Security alerts', icon: ShieldAlert },
+      { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard, primary: true },
+      { to: '/admin/users', label: 'Users', icon: Users, primary: true },
+      { to: '/admin/alerts', label: 'Security alerts', short: 'Alerts', icon: ShieldAlert, primary: true },
       { to: '/admin/audit-logs', label: 'Audit logs', icon: FileClock },
-      { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
+      { to: '/admin/reports', label: 'Reports', icon: BarChart3, primary: true },
       { to: '/admin/settings', label: 'Settings', icon: Settings },
     ],
   },

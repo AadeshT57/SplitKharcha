@@ -1,7 +1,8 @@
 import { CheckCheck, CircleAlert, List } from 'lucide-react';
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, EmptyState, ErrorState, Modal, PageHeader, PaginationControls, Spinner, Tabs, TextField } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Modal, PageHeader, PaginationControls, Spinner, Tabs, TextField } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
+import { toast } from '../../lib/toast';
 import { formatDateTime, titleCase } from '../../lib/format';
 import type { Pagination, SecurityAlert } from '../../lib/types';
 import { useApi } from '../../lib/useApi';
@@ -18,18 +19,16 @@ export function AlertsPage() {
   const [ack, setAck] = useState<SecurityAlert | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [scanMsg, setScanMsg] = useState<string | null>(null);
-
   async function scan() {
     setBusy(true);
-    setScanMsg(null);
     try {
       const res = await api<{ raised: number; updated: number }>('/admin/alerts/scan', { method: 'POST' });
-      setScanMsg(res.raised > 0 ? `${res.raised} new alert${res.raised === 1 ? '' : 's'} raised.` : 'No new suspicious activity found.');
+      const text = res.raised > 0 ? `${res.raised} new alert${res.raised === 1 ? '' : 's'} raised.` : 'No new suspicious activity found.';
+      if (res.raised > 0) toast.success(text);
+      else toast.info(text);
       reload();
     } catch (err) {
-      setScanMsg(errorMessage(err));
+      toast.error(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -46,7 +45,6 @@ export function AlertsPage() {
           </Button>
         }
       />
-      {scanMsg && <Alert tone="info">{scanMsg}</Alert>}
       <Tabs
         tabs={[
           { id: 'open', label: data ? `Open (${data.openCount})` : 'Open', icon: CircleAlert },
@@ -84,7 +82,6 @@ export function AlertsPage() {
                     onClick={() => {
                       setAck(a);
                       setNote('');
-                      setActionError(null);
                     }}
                   >
                     Acknowledge
@@ -110,14 +107,13 @@ export function AlertsPage() {
               setAck(null);
               reload();
             } catch (err) {
-              setActionError(errorMessage(err));
+              toast.error(errorMessage(err));
             } finally {
               setBusy(false);
             }
           }}
         >
           <p className="text-sm">{ack?.summary}</p>
-          {actionError && <Alert>{actionError}</Alert>}
           <TextField label="What did you find? (optional, recorded in the audit log)" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="actions">
             <Button variant="secondary" onClick={() => setAck(null)}>

@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { api, errorMessage } from '../lib/api';
+import { toast } from '../lib/toast';
 import { useApi } from '../lib/useApi';
 import { Alert, Badge, Button, Card, Modal, Spinner, TextField } from './ui';
 
@@ -64,23 +65,18 @@ export function TwoStepCard() {
   const [codes, setCodes] = useState<string[] | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   function reset() {
     setPassword('');
     setCode('');
-    setError(null);
   }
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
-    setError(null);
-    setNotice(null);
     try {
       await action();
     } catch (err) {
-      setError(errorMessage(err));
+      toast.error(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -116,7 +112,7 @@ export function TwoStepCard() {
       await api('/account/mfa/disable', { method: 'POST', body: { code, ...(hasPassword ? { password } : {}) } });
       setDialog(null);
       reset();
-      setNotice('Two-step verification is off.');
+      toast.success('Two-step verification is off.');
       status.reload();
       await refresh();
     });
@@ -151,8 +147,6 @@ export function TwoStepCard() {
           {s && (s.enabled ? <Badge tone="positive">On</Badge> : <Badge>Off</Badge>)}
         </div>
         {status.loading && !s && <Spinner small label="Loading…" />}
-        {notice && <Alert tone="success">{notice}</Alert>}
-        {error && !dialog && <Alert>{error}</Alert>}
 
         {codes ? (
           <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />
@@ -238,7 +232,6 @@ export function TwoStepCard() {
 
       <Modal open={dialog === 'disable'} onClose={closeDialog} title="Turn off two-step verification">
         <form onSubmit={disable} className="stack" noValidate>
-          {error && <Alert>{error}</Alert>}
           <p className="text-sm">Your recovery codes will stop working and logging in will need only your password or Google.</p>
           {hasPassword && (
             <TextField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -257,7 +250,6 @@ export function TwoStepCard() {
 
       <Modal open={dialog === 'regenerate'} onClose={closeDialog} title="Create new recovery codes">
         <form onSubmit={regenerate} className="stack" noValidate>
-          {error && <Alert>{error}</Alert>}
           <p className="text-sm">Your current recovery codes will stop working.</p>
           <TextField label="Code" hint={codeHint} autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
           <div className="row">

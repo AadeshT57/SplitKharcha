@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authOf } from '../../common/middleware/auth.js';
 import { prisma } from '../../lib/prisma.js';
+import { simplifyDebts } from '../finance/balances.js';
 import { netBalancesForGroups } from '../finance/balances.repository.js';
 
 export const dashboardRouter = Router();
@@ -82,6 +83,7 @@ dashboardRouter.get('/', async (req, res) => {
       JOIN group_members gm ON gm.group_id = e.group_id AND gm.user_id = ${userId}
       LEFT JOIN expense_splits s ON s.expense_id = e.id AND s.user_id = ${userId}
      WHERE e.expense_date >= ${since}
+       AND e.state = 'POSTED'
        AND e.group_id = ANY(${primaryIds}::text[])
        AND (s.user_id IS NOT NULL OR e.paid_by_id = ${userId})
      GROUP BY 1`;
@@ -93,12 +95,74 @@ dashboardRouter.get('/', async (req, res) => {
       JOIN expenses e ON e.id = s.expense_id
       JOIN group_members gm ON gm.group_id = e.group_id AND gm.user_id = ${userId}
      WHERE s.user_id = ${userId} AND e.expense_date >= ${since}
+       AND e.state = 'POSTED'
        AND e.group_id = ANY(${primaryIds}::text[])
      GROUP BY e.category
      ORDER BY share DESC`;
 
+  const oweCandidates = groups
+    .filter((g) => !g.archived)
+    .flatMap((g) =>
+      simplifyDebts(balances.get(g.id) ?? new Map()).flatMap((t) =>
+        t.fromUserId === userId ? [{ groupId: g.id, groupName: g.name, currency: g.currency, toUserId: t.toUserId, amountPaise: t.amountPaise }] : [],
+      ),
+    )
+    .sort((a, b) => b.amountPaise - a.amountPaise)
+    .slice(0, 5);
+  const people = oweCandidates.length
+    ? await prisma.user.findMany({
+        where: { id: { in: [...new Set(oweCandidates.map((o) => o.toUserId))] } },
+        select: { id: true, name: true, upiId: true },
+      })
+    : [];
+  const personById = new Map(people.map((p) => [p.id, p]));
+  const youOwe = oweCandidates.map((o) => {
+    const person = personById.get(o.toUserId);
+    return { ...o, toName: person?.name ?? 'Someone', toUpiId: o.currency === 'INR' ? (person?.upiId ?? null) : null };
+  });
+
+  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+  const monthRows = await prisma.$queryRaw<Array<{ category: string | null; share: bigint }>>`
+    SELECT e.category, SUM(s.share_paise)::bigint AS share
+      FROM expense_splits s
+      JOIN expenses e ON e.id = s.expense_id
+      JOIN group_members gm ON gm.group_id = e.group_id AND gm.user_id = ${userId}
+     WHERE s.user_id = ${userId} AND e.expense_date >= ${monthStart}
+       AND e.state = 'POSTED'
+       AND e.group_id = ANY(${primaryIds}::text[])
+     GROUP BY e.category
+     ORDER BY share DESC`;
+
+  const awaitingYou = await prisma.settlement.findMany({
+    where: { toUserId: userId, status: 'PENDING', group: { archivedAt: null, members: { some: { userId } } } },
+    orderBy: { createdAt: 'desc' },
+    take: 6,
+    select: {
+      id: true,
+      amountPaise: true,
+      group: { select: { id: true, name: true, currency: true } },
+      fromUser: { select: { name: true } },
+    },
+  });
+
+  const [openSinceRows, promises] = await Promise.all([
+    groupIds.length === 0
+      ? Promise.resolve([])
+      : prisma.$queryRaw<Array<{ group_id: string; since: Date }>>`
+          SELECT group_id, MIN(expense_date) AS since
+            FROM expenses
+           WHERE state = 'POSTED' AND group_id = ANY(${groupIds}::text[])
+           GROUP BY group_id`,
+    prisma.paymentPromise.findMany({
+      where: { fromUserId: userId, group: { archivedAt: null } },
+      select: { groupId: true, toUserId: true, dueOn: true },
+    }),
+  ]);
+  const openSince = new Map(openSinceRows.map((row) => [row.group_id, row.since.toISOString().slice(0, 10)]));
+  const dueOn = new Map(promises.map((p) => [`${p.groupId}:${p.toUserId}`, p.dueOn.toISOString().slice(0, 10)]));
+
   const recentExpenses = await prisma.expense.findMany({
-    where: { groupId: { in: groupIds } },
+    where: { groupId: { in: groupIds }, state: 'POSTED' },
     orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
     take: 8,
     select: {
@@ -125,6 +189,20 @@ dashboardRouter.get('/', async (req, res) => {
       youPaidPaise: Number(byMonth.get(month)?.paid ?? 0),
     })),
     categoryBreakdown: categoryRows.map((r) => ({ category: r.category ?? 'OTHER', yourSharePaise: Number(r.share) })),
+    categoryThisMonth: monthRows.map((r) => ({ category: r.category ?? 'OTHER', yourSharePaise: Number(r.share) })),
+    youOwe: youOwe.map((item) => ({
+      ...item,
+      openSince: openSince.get(item.groupId) ?? null,
+      dueOn: dueOn.get(`${item.groupId}:${item.toUserId}`) ?? null,
+    })),
+    awaitingYou: awaitingYou.map((s) => ({
+      id: s.id,
+      groupId: s.group.id,
+      groupName: s.group.name,
+      currency: s.group.currency,
+      fromName: s.fromUser.name,
+      amountPaise: s.amountPaise,
+    })),
     recentExpenses: recentExpenses.map((e) => ({
       id: e.id,
       groupId: e.groupId,

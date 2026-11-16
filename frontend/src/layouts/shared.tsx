@@ -42,7 +42,7 @@ export function SkipLink() {
   );
 }
 
-export type NavItem = { to: string; label: string; icon: LucideIcon };
+export type NavItem = { to: string; label: string; icon: LucideIcon; primary?: boolean; short?: string; group?: 'more' };
 export type NavSection = { title: string; items: NavItem[] };
 export type AccountLink = { to: string; label: string; icon: LucideIcon };
 
@@ -110,54 +110,38 @@ export function PortalShell({
 }) {
   const desktop = useIsDesktop();
   const [collapsed, setCollapsed] = useState(readCollapsed);
-  // The mobile drawer belongs to the page it was opened on, so navigating closes it.
-  const [drawerPath, setDrawerPath] = useState<string | null>(null);
-  const { pathname } = useLocation();
-  const drawerOpen = !desktop && drawerPath === pathname;
-
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawerPath(null);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [drawerOpen]);
 
   const toggle = () => {
-    if (desktop) {
-      setCollapsed((c) => {
-        try {
-          localStorage.setItem(COLLAPSED_KEY, c ? '0' : '1');
-        } catch {
-          // Storage unavailable: the preference lasts for this page view only.
-        }
-        return !c;
-      });
-    } else {
-      setDrawerPath(drawerOpen ? null : pathname);
-    }
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, c ? '0' : '1');
+      } catch {
+        // Storage unavailable: the preference lasts for this page view only.
+      }
+      return !c;
+    });
   };
 
-  const expanded = desktop ? !collapsed : drawerOpen;
-  const ToggleIcon = desktop ? (collapsed ? PanelLeftOpen : PanelLeftClose) : drawerOpen ? X : Menu;
   const isCollapsed = desktop && collapsed;
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
 
   return (
-    <div className={cx('portal', `portal--${variant}`, isCollapsed && 'portal--collapsed', drawerOpen && 'portal--drawer-open')}>
+    <div className={cx('portal', `portal--${variant}`, isCollapsed && 'portal--collapsed')}>
       <SkipLink />
       <header className="portal-header">
-        <button
-          type="button"
-          className="icon-btn portal-header__toggle"
-          onClick={toggle}
-          aria-expanded={expanded}
-          aria-controls="primary-nav"
-          aria-label={expanded ? 'Collapse navigation' : 'Expand navigation'}
-          title={expanded ? 'Collapse navigation' : 'Expand navigation'}
-        >
-          <ToggleIcon size={20} aria-hidden="true" />
-        </button>
+        {desktop && (
+          <button
+            type="button"
+            className="icon-btn portal-header__toggle"
+            onClick={toggle}
+            aria-expanded={!collapsed}
+            aria-controls="primary-nav"
+            aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+            title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+          >
+            <ToggleIcon size={20} aria-hidden="true" />
+          </button>
+        )}
         <div className="portal-header__brand">
           <Logo to={home} />
           {tag && <span className="portal-header__tag">{tag}</span>}
@@ -171,31 +155,108 @@ export function PortalShell({
       <aside id="primary-nav" className="portal-sidebar" aria-label="Sidebar">
         <nav aria-label="Primary" className="portal-nav">
           {sections.map((section) => (
-            <div key={section.title} className="portal-nav__section">
-              <p className="portal-nav__heading">{section.title}</p>
+            <div key={section.title || 'menu'} className="portal-nav__section">
+              {section.title ? <p className="portal-nav__heading">{section.title}</p> : null}
               <ul className="portal-nav__list">
-                {section.items.map(({ to, label, icon: Icon }) => (
-                  <li key={to}>
-                    <NavLink to={to} className="portal-nav__link" title={isCollapsed ? label : undefined}>
-                      <Icon size={18} aria-hidden="true" className="portal-nav__icon" />
-                      <span className="portal-nav__label">{label}</span>
-                    </NavLink>
-                  </li>
-                ))}
+                {section.items.map((item, index) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.to}>
+                      {item.group === 'more' && section.items[index - 1]?.group !== 'more' && <p className="portal-nav__heading portal-nav__heading--break">More</p>}
+                      <NavLink to={item.to} className="portal-nav__link" title={isCollapsed ? item.label : undefined}>
+                        <Icon size={18} aria-hidden="true" className="portal-nav__icon" />
+                        <span className="portal-nav__label">{item.label}</span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
         </nav>
-        <p className="portal-sidebar__footer">© SplitKharcha</p>
       </aside>
 
-      {drawerOpen && <div className="portal-backdrop" onClick={() => setDrawerPath(null)} aria-hidden="true" />}
+      {!desktop && <BottomNav sections={sections} />}
 
       <main id="main" className="portal-main" tabIndex={-1}>
         {banner}
         <div className="container">{children}</div>
       </main>
     </div>
+  );
+}
+
+function TabLink({ item }: { item: NavItem }) {
+  const Icon = item.icon;
+  return (
+    <NavLink to={item.to} className="portal-tab" title={item.label}>
+      <Icon size={20} aria-hidden="true" />
+      <span>{item.short ?? item.label}</span>
+    </NavLink>
+  );
+}
+
+function BottomNav({ sections }: { sections: NavSection[] }) {
+  const { pathname } = useLocation();
+  const items = sections.flatMap((section) => section.items);
+  const primary = items.filter((item) => item.primary).slice(0, 4);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    setMoreOpen(false);
+  }
+  const moreCurrent = !primary.some((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
+
+  return (
+    <>
+      <nav className="portal-tabbar" aria-label="Primary">
+        <div className="portal-tabbar__row">
+          {primary.map((item) => (
+            <TabLink key={item.to} item={item} />
+          ))}
+          <button type="button" className={cx('portal-tab', (moreOpen || moreCurrent) && 'active')} aria-expanded={moreOpen} aria-controls="more-menu" onClick={() => setMoreOpen((open) => !open)}>
+            <Menu size={20} aria-hidden="true" />
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
+      {moreOpen && <MoreSheet items={items} onClose={() => setMoreOpen(false)} />}
+    </>
+  );
+}
+
+function MoreSheet({ items, onClose }: { items: NavItem[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    ref.current?.querySelector<HTMLElement>('button')?.focus();
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <>
+      <div className="portal-backdrop" onClick={onClose} />
+      <div ref={ref} id="more-menu" className="portal-sheet" role="dialog" aria-modal="true" aria-label="Menu">
+        <div className="portal-sheet__header">
+          <p className="portal-sheet__title">Menu</p>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close menu">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <nav className="portal-sheet__grid" aria-label="All sections">
+          {items.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} className="portal-nav__link" onClick={onClose}>
+              <Icon size={18} aria-hidden="true" className="portal-nav__icon" />
+              <span className="portal-nav__label">{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+    </>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Money, Spinner } from '../../../components/ui';
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Money, Spinner } from '../../../components/ui';
 import { api, errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
 import type { GroupDetail, RecurringSeries } from '../../../lib/types';
@@ -41,7 +41,6 @@ export function RecurringTab({ group, refreshKey, onChanged, onAdd }: { group: G
 
   return (
     <div className="stack">
-      {actionError && <Alert>{actionError}</Alert>}
       <ul className="panel-list">
         {data.recurring.map((r) => (
           <li key={r.id} className="list-item">

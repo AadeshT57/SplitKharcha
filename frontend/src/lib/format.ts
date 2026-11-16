@@ -82,6 +82,20 @@ export function formatPercent(basisPoints: number): string {
   return `${(basisPoints / 100).toFixed(basisPoints % 100 === 0 ? 0 : 2)}%`;
 }
 
+/** Recent moments read as “3 hours ago”; older dates keep the calendar form. */
+export function formatRelative(iso: string): string {
+  const then = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).getTime();
+  if (Number.isNaN(then)) return formatDate(iso);
+  const minutes = Math.round((Date.now() - then) / 60000);
+  if (Math.abs(minutes) < 1) return 'just now';
+  if (Math.abs(minutes) < 60) return minutes > 0 ? `${minutes} min ago` : `in ${-minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (Math.abs(hours) < 24) return hours > 0 ? `${hours} hour${hours === 1 ? '' : 's'} ago` : `in ${-hours} hours`;
+  const days = Math.round(hours / 24);
+  if (Math.abs(days) < 7) return days > 0 ? `${days} day${days === 1 ? '' : 's'} ago` : `in ${-days} days`;
+  return formatDate(iso);
+}
+
 export function formatDate(iso: string): string {
   const date = iso.length === 10 ? new Date(`${iso}T00:00:00`) : new Date(iso);
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });

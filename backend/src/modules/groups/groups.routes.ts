@@ -19,6 +19,7 @@ import { groupInvitationsRouter } from '../invitations/invitations.routes.js';
 import { settlementsRouter } from '../settlements/settlements.routes.js';
 import { currencySchema } from '../../lib/currency.js';
 import { recurringRouter } from '../recurring/recurring.routes.js';
+import { livingRouter } from './living.routes.js';
 import { activityQuerySchema, groupActivity } from './activity.service.js';
 import { buildGroupCsv, buildGroupReport, exportQuerySchema } from './export.service.js';
 import { lockWritableGroup } from './groupLock.js';
@@ -32,7 +33,7 @@ const descriptionSchema = z.string().trim().max(500);
 const memberSelect = {
   role: true,
   joinedAt: true,
-  user: { select: { id: true, name: true, email: true } },
+  user: { select: { id: true, name: true, email: true, isPlaceholder: true } },
 } as const;
 
 // ── Group list / create ───────────────────────────────────────────────────────
@@ -57,6 +58,7 @@ groupsRouter.get('/', async (req, res) => {
           name: true,
           description: true,
           currency: true,
+          kind: true,
           archivedAt: true,
           createdAt: true,
           _count: { select: { members: true, expenses: true } },
@@ -67,11 +69,19 @@ groupsRouter.get('/', async (req, res) => {
   });
 
   const groupIds = memberships.map((m) => m.group.id);
-  const [balances, totals] = await Promise.all([
+  const [balances, totals, waiting] = await Promise.all([
     netBalancesForGroups(groupIds),
-    prisma.expense.groupBy({ by: ['groupId'], where: { groupId: { in: groupIds } }, _sum: { amountPaise: true } }),
+    prisma.expense.groupBy({ by: ['groupId'], where: { groupId: { in: groupIds }, state: 'POSTED' }, _sum: { amountPaise: true } }),
+    groupIds.length === 0
+      ? Promise.resolve([])
+      : prisma.settlement.groupBy({
+          by: ['groupId'],
+          where: { toUserId: auth.user.id, status: 'PENDING', groupId: { in: groupIds } },
+          _count: { _all: true },
+        }),
   ]);
   const totalByGroup = new Map(totals.map((t) => [t.groupId, t._sum.amountPaise ?? 0]));
+  const waitingByGroup = new Map(waiting.map((w) => [w.groupId, w._count._all]));
 
   res.json({
     groups: memberships.map(({ role, group }) => ({
@@ -79,6 +89,7 @@ groupsRouter.get('/', async (req, res) => {
       name: group.name,
       description: group.description,
       currency: group.currency,
+      kind: group.kind,
       archivedAt: group.archivedAt,
       createdAt: group.createdAt,
       myRole: role,
@@ -86,14 +97,18 @@ groupsRouter.get('/', async (req, res) => {
       expenseCount: group._count.expenses,
       totalSpentPaise: totalByGroup.get(group.id) ?? 0,
       myBalancePaise: balances.get(group.id)?.get(auth.user.id) ?? 0,
+      paymentsWaiting: waitingByGroup.get(group.id) ?? 0,
     })),
   });
 });
+
+const groupKindSchema = z.enum(['GENERAL', 'TRIP', 'HOME']);
 
 const createGroupSchema = z.object({
   name: groupNameSchema,
   description: descriptionSchema.optional(),
   currency: currencySchema.default('INR'),
+  kind: groupKindSchema.default('GENERAL'),
 });
 
 groupsRouter.post('/', async (req, res) => {
@@ -106,10 +121,11 @@ groupsRouter.post('/', async (req, res) => {
         name: body.name,
         description: body.description || null,
         currency: body.currency,
+        kind: body.kind,
         createdById: auth.user.id,
         members: { create: { userId: auth.user.id, role: 'OWNER' } },
       },
-      select: { id: true, name: true, description: true, currency: true, archivedAt: true, createdAt: true },
+      select: { id: true, name: true, description: true, currency: true, kind: true, archivedAt: true, createdAt: true },
     });
     await audit({ action: AuditActions.GROUP_CREATED, actorId: auth.user.id, entityType: 'group', entityId: created.id, req }, tx);
     return created;
@@ -121,6 +137,7 @@ groupsRouter.post('/', async (req, res) => {
 // ── Single group (membership required from here on) ───────────────────────────
 
 groupsRouter.use('/:groupId', requireGroupMember);
+groupsRouter.use('/:groupId', livingRouter);
 groupsRouter.use('/:groupId/expenses', expensesRouter);
 groupsRouter.use('/:groupId/settlements', settlementsRouter);
 groupsRouter.use('/:groupId/invitations', groupInvitationsRouter);
@@ -135,6 +152,7 @@ groupsRouter.get('/:groupId', async (req, res) => {
       name: true,
       description: true,
       currency: true,
+      kind: true,
       archivedAt: true,
       createdAt: true,
       createdBy: { select: { id: true, name: true } },
@@ -142,14 +160,21 @@ groupsRouter.get('/:groupId', async (req, res) => {
     },
   });
   const [totals, repaymentsAwaitingMe] = await Promise.all([
-    prisma.expense.aggregate({ where: { groupId: group.id }, _sum: { amountPaise: true }, _count: true }),
+    prisma.expense.aggregate({ where: { groupId: group.id, state: 'POSTED' }, _sum: { amountPaise: true }, _count: true }),
     prisma.settlement.count({ where: { groupId: group.id, toUserId: authOf(req).user.id, status: 'PENDING' } }),
   ]);
 
   res.json({
     group: {
       ...group,
-      members: group.members.map((m) => ({ ...m.user, role: m.role, joinedAt: m.joinedAt })),
+      members: group.members.map((m) => ({
+        id: m.user.id,
+        name: m.user.name,
+        email: m.user.isPlaceholder ? null : m.user.email,
+        isGuest: m.user.isPlaceholder,
+        role: m.role,
+        joinedAt: m.joinedAt,
+      })),
       myRole: membership.role,
       totalSpentPaise: totals._sum.amountPaise ?? 0,
       expenseCount: totals._count,
@@ -159,8 +184,13 @@ groupsRouter.get('/:groupId', async (req, res) => {
 });
 
 const updateGroupSchema = z
-  .object({ name: groupNameSchema.optional(), description: descriptionSchema.nullable().optional(), currency: currencySchema.optional() })
-  .refine((v) => v.name !== undefined || v.description !== undefined || v.currency !== undefined, 'Nothing to update');
+  .object({
+    name: groupNameSchema.optional(),
+    description: descriptionSchema.nullable().optional(),
+    currency: currencySchema.optional(),
+    kind: groupKindSchema.optional(),
+  })
+  .refine((v) => v.name !== undefined || v.description !== undefined || v.currency !== undefined || v.kind !== undefined, 'Nothing to update');
 
 groupsRouter.patch('/:groupId', requireGroupPermission('group.update'), requireWritableGroup, async (req, res) => {
   const auth = authOf(req);
@@ -186,8 +216,9 @@ groupsRouter.patch('/:groupId', requireGroupPermission('group.update'), requireW
         ...(body.name !== undefined ? { name: body.name } : {}),
         ...(body.description !== undefined ? { description: body.description || null } : {}),
         ...(body.currency !== undefined ? { currency: body.currency } : {}),
+        ...(body.kind !== undefined ? { kind: body.kind } : {}),
       },
-      select: { id: true, name: true, description: true, currency: true, archivedAt: true },
+      select: { id: true, name: true, description: true, currency: true, kind: true, archivedAt: true },
     });
     await audit({ action: AuditActions.GROUP_UPDATED, actorId: auth.user.id, entityType: 'group', entityId: groupId, req }, tx);
     return updated;
@@ -328,7 +359,16 @@ groupsRouter.get('/:groupId/report', async (req, res) => {
 groupsRouter.get('/:groupId/members', async (req, res) => {
   const { groupId } = membershipOf(req);
   const members = await prisma.groupMember.findMany({ where: { groupId }, select: memberSelect, orderBy: { joinedAt: 'asc' } });
-  res.json({ members: members.map((m) => ({ ...m.user, role: m.role, joinedAt: m.joinedAt })) });
+  res.json({
+    members: members.map((m) => ({
+      id: m.user.id,
+      name: m.user.name,
+      email: m.user.isPlaceholder ? null : m.user.email,
+      isGuest: m.user.isPlaceholder,
+      role: m.role,
+      joinedAt: m.joinedAt,
+    })),
+  });
 });
 
 const addMemberSchema = z.object({ email: emailSchema });
@@ -343,8 +383,8 @@ groupsRouter.post(
     const { groupId } = membershipOf(req);
     const { email } = parseBody(addMemberSchema, req);
 
-    const user = await prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true, role: true, status: true } });
-    if (!user || user.role !== 'CUSTOMER' || user.status !== 'ACTIVE') {
+    const user = await prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true, role: true, status: true, isPlaceholder: true } });
+    if (!user || user.role !== 'CUSTOMER' || user.status !== 'ACTIVE' || user.isPlaceholder) {
       throw badRequest('USER_NOT_AVAILABLE', 'No active SplitKharcha account matches that email. Share an invite link instead.');
     }
 

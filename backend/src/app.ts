@@ -19,6 +19,8 @@ import { googleEnabled, googleRouter } from './modules/auth/google.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { fxRouter } from './modules/fx/fx.routes.js';
 import { groupsRouter } from './modules/groups/groups.routes.js';
+import { peopleRouter } from './modules/people/people.routes.js';
+import { inboxRouter } from './modules/inbox/inbox.routes.js';
 import { invitationsRouter } from './modules/invitations/invitations.routes.js';
 import { getSettings } from './modules/settings/settings.service.js';
 
@@ -93,6 +95,8 @@ export function createApp() {
   v1.use('/dashboard', ...customer, dashboardRouter);
   v1.use('/invitations', ...customer, invitationsRouter);
   v1.use('/groups', ...customer, groupsRouter);
+  v1.use('/people', ...customer, peopleRouter);
+  v1.use('/inbox', ...customer, inboxRouter);
   v1.use('/fx', ...customer, fxRouter);
 
   // Admin area: every route additionally checks its own specific permission.

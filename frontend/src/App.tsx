@@ -20,6 +20,8 @@ import { ExpenseDetailPage } from './pages/app/ExpenseDetailPage';
 import { GroupReportPage } from './pages/app/GroupReportPage';
 import { GroupDetailPage } from './pages/app/group/GroupDetailPage';
 import { GroupsPage } from './pages/app/GroupsPage';
+import { PeoplePage } from './pages/app/PeoplePage';
+import { ActivityPage, BillsPage, DuePage } from './pages/app/MoneyMenus';
 import { LandingPage } from './pages/public/LandingPage';
 import { AuthPage } from './pages/public/AuthPage';
 import { ContactPage } from './pages/public/ContactPage';
@@ -70,11 +72,19 @@ export function App() {
           <Route path="/app" element={<Navigate to="/app/dashboard" replace />} />
           <Route path="/app/dashboard" element={<DashboardPage />} />
           <Route path="/app/groups" element={<GroupsPage />} />
+          <Route path="/app/people" element={<PeoplePage />} />
+          <Route path="/app/bills" element={<BillsPage />} />
+          <Route path="/app/activity" element={<ActivityPage />} />
+          <Route path="/app/due" element={<DuePage />} />
+          <Route path="/app/trips" element={<Navigate to="/app/groups?kind=TRIP" replace />} />
+          <Route path="/app/home" element={<Navigate to="/app/groups?kind=HOME" replace />} />
+          <Route path="/app/household" element={<Navigate to="/app/groups?kind=HOME" replace />} />
           <Route path="/app/groups/:groupId" element={<GroupDetailPage />} />
           <Route path="/app/groups/:groupId/expenses/:expenseId" element={<ExpenseDetailPage />} />
           <Route path="/app/groups/:groupId/report" element={<GroupReportPage />} />
           <Route path="/app/profile" element={<ProfilePage />} />
-          <Route path="/app/security/sessions" element={<SessionsPage />} />
+          <Route path="/app/profile/:tab" element={<ProfilePage />} />
+          <Route path="/app/security/sessions" element={<Navigate to="/app/profile/security" replace />} />
           <Route path="/invite" element={<AcceptInvitePage />} />
         </Route>
 
@@ -94,6 +104,7 @@ export function App() {
           <Route path="/admin/reports" element={<ReportsPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
           <Route path="/admin/profile" element={<ProfilePage />} />
+          <Route path="/admin/profile/:tab" element={<ProfilePage />} />
           <Route path="/admin/security/sessions" element={<SessionsPage />} />
         </Route>
 

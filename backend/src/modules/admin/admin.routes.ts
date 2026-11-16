@@ -46,7 +46,7 @@ adminRouter.get('/dashboard', requirePermission('admin.dashboard.view'), async (
       prisma.settlement.count(),
       prisma.session.count({ where: { revokedAt: null, expiresAt: { gt: new Date() } } }),
       prisma.auditLog.count({ where: { action: { in: [AuditActions.LOGIN_FAILED, AuditActions.LOGIN_MFA_FAILED] }, createdAt: { gte: since1 } } }),
-      prisma.user.findMany({ where: { role: 'CUSTOMER' }, select: adminUserSelect, orderBy: { createdAt: 'desc' }, take: 5 }),
+      prisma.user.findMany({ where: { role: 'CUSTOMER', isPlaceholder: false }, select: adminUserSelect, orderBy: { createdAt: 'desc' }, take: 5 }),
       prisma.securityAlert.count({ where: { acknowledgedAt: null } }),
     ]);
 
@@ -80,6 +80,7 @@ const userListQuery = paginationSchema.extend({
 adminRouter.get('/users', requirePermission('admin.users.read'), async (req, res) => {
   const q = parseQuery(userListQuery, req);
   const where: Prisma.UserWhereInput = {
+    isPlaceholder: false,
     ...(q.status ? { status: q.status } : {}),
     ...(q.role ? { role: q.role } : {}),
     ...(q.q ? { OR: [{ name: { contains: q.q, mode: 'insensitive' } }, { email: { contains: q.q, mode: 'insensitive' } }] } : {}),

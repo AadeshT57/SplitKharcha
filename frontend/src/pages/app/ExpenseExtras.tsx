@@ -1,8 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Alert, Button, Card, ConfirmDialog, EmptyState, SectionTitle, Spinner, Textarea } from '../../components/ui';
 import { api, apiUrl, errorMessage } from '../../lib/api';
-import { formatDateTime } from '../../lib/format';
-import type { Attachment, ExpenseComment } from '../../lib/types';
+import { toast } from '../../lib/toast';
+import { formatDateTime, formatRelative } from '../../lib/format';
+import { undoable } from '../../lib/undo';
+import type { Attachment, ExpenseComment, GroupMember } from '../../lib/types';
 import { useApi } from '../../lib/useApi';
 
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -43,14 +45,13 @@ export function ReceiptsCard({ base, canUpload, readOnly, onChanged }: { base: s
         <SectionTitle subtitle="Photos or PDFs of the bill, visible to group members.">Receipts</SectionTitle>
         {canUpload && !readOnly && attachments.length < 5 && (
           <>
-            <input ref={input} type="file" accept={ACCEPTED.join(',')} className="sr-only" id="receipt-upload" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+            <input ref={input} type="file" accept={ACCEPTED.join(',')} capture="environment" className="sr-only" id="receipt-upload" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
             <Button variant="secondary" loading={busy} onClick={() => input.current?.click()}>
               Add receipt
             </Button>
           </>
         )}
       </div>
-      {actionError && <Alert>{actionError}</Alert>}
       {error && <Alert>{error.message}</Alert>}
       {loading && !data ? (
         <Spinner small />
@@ -115,44 +116,63 @@ export function ReceiptsCard({ base, canUpload, readOnly, onChanged }: { base: s
   );
 }
 
-export function CommentsCard({ base, readOnly }: { base: string; readOnly: boolean }) {
+function mentionQuery(text: string): string | null {
+  const match = /(?:^|\s)@([^\s@]*)$/.exec(text);
+  return match ? (match[1] ?? '') : null;
+}
+
+function CommentText({ text }: { text: string }) {
+  const parts = text.split(/(@[^\s@]+)/g);
+  return (
+    <p className="pre-wrap">
+      {parts.map((part, index) =>
+        part.startsWith('@') ? (
+          <span key={index} className="mention">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </p>
+  );
+}
+
+export function CommentsCard({ base, readOnly, members = [] }: { base: string; readOnly: boolean; members?: GroupMember[] }) {
   const { data, error, loading, reload } = useApi<{ comments: ExpenseComment[] }>(`${base}/comments`);
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!body.trim()) return;
     setBusy(true);
-    setActionError(null);
     try {
       await api(`${base}/comments`, { method: 'POST', body: { body } });
       setBody('');
       reload();
     } catch (err) {
-      setActionError(errorMessage(err));
+      toast.error(errorMessage(err));
     } finally {
       setBusy(false);
     }
   }
 
-  async function remove(id: string) {
-    setActionError(null);
-    try {
-      await api(`${base}/comments/${id}`, { method: 'DELETE' });
-      reload();
-    } catch (err) {
-      setActionError(errorMessage(err));
-    }
+  function remove(id: string) {
+    undoable(`comment-${id}`, 'Comment will be deleted.', () => {
+      void api(`${base}/comments/${id}`, { method: 'DELETE' })
+        .then(() => reload())
+        .catch((err: unknown) => toast.error(errorMessage(err)));
+    });
   }
 
+  const query = mentionQuery(body);
+  const suggestions = query === null ? [] : members.filter((m) => m.name.toLowerCase().includes(query.toLowerCase())).slice(0, 5);
   const comments = data?.comments ?? [];
   return (
     <Card>
       <SectionTitle subtitle="Ask a question or explain the bill.">Comments</SectionTitle>
       {error && <Alert>{error.message}</Alert>}
-      {actionError && <Alert>{actionError}</Alert>}
       {loading && !data ? (
         <Spinner small />
       ) : comments.length === 0 ? (
@@ -164,22 +184,39 @@ export function CommentsCard({ base, readOnly }: { base: string; readOnly: boole
               <div className="row-between">
                 <span className="strong">{c.author.name}</span>
                 <span className="row">
-                  <span className="muted text-xs">{formatDateTime(c.createdAt)}</span>
+                  <time className="muted text-xs" dateTime={c.createdAt} title={formatDateTime(c.createdAt)}>
+                    {formatRelative(c.createdAt)}
+                  </time>
                   {c.canDelete && !readOnly && (
-                    <button type="button" className="link-button text-xs" onClick={() => void remove(c.id)}>
+                    <button type="button" className="link-button text-xs" onClick={() => remove(c.id)}>
                       Delete
                     </button>
                   )}
                 </span>
               </div>
-              <p className="pre-wrap">{c.body}</p>
+              <CommentText text={c.body} />
             </li>
           ))}
         </ul>
       )}
       {!readOnly && (
         <form onSubmit={submit} className="stack divider-top">
-          <Textarea aria-label="Write a comment" placeholder="Write a comment…" maxLength={1000} rows={2} value={body} onChange={(e) => setBody(e.target.value)} />
+          {suggestions.length > 0 && (
+            <ul className="mention-list">
+              {suggestions.map((member) => (
+                <li key={member.id}>
+                  <button
+                    type="button"
+                    className="mention-list__item"
+                    onClick={() => setBody((current) => current.replace(/@[^\s@]*$/, `@${member.name} `))}
+                  >
+                    {member.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Textarea aria-label="Write a comment" placeholder="Write a comment… Use @ to mention someone" maxLength={1000} rows={2} value={body} onChange={(e) => setBody(e.target.value)} />
           <div className="actions">
             <Button type="submit" loading={busy} disabled={!body.trim()}>
               Post comment

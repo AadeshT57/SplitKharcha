@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, Money, PaginationControls, Spinner } from '../../../components/ui';
-import { formatDateTime } from '../../../lib/format';
+import { formatDateTime, formatRelative } from '../../../lib/format';
 import type { ActivityEvent, GroupDetail, Pagination } from '../../../lib/types';
 import { useApi } from '../../../lib/useApi';
 
-function describe(e: ActivityEvent, groupId: string, currentUserId: string): ReactNode {
+export function describe(e: ActivityEvent, groupId: string, currentUserId: string): ReactNode {
   const who = e.actor ? (e.actor.id === currentUserId ? 'You' : e.actor.name) : 'SplitKharcha';
   const target = e.target ? (e.target.id === currentUserId ? 'you' : e.target.name) : 'someone';
   const expense = e.expense ? (
@@ -20,7 +20,7 @@ function describe(e: ActivityEvent, groupId: string, currentUserId: string): Rea
       {e.settlement.fromName} → {e.settlement.toName} (<Money paise={e.settlement.amountPaise} />)
     </>
   ) : (
-    <span className="muted">a deleted repayment</span>
+    <span className="muted">a deleted payment</span>
   );
 
   switch (e.action) {
@@ -53,13 +53,13 @@ function describe(e: ActivityEvent, groupId: string, currentUserId: string): Rea
     case 'RECURRING_EXPENSE_GENERATED':
       return <>Repeating expense added: {expense}</>;
     case 'SETTLEMENT_RECORDED':
-      return <>{who} recorded a repayment: {settlement}</>;
+      return <>{who} recorded a payment: {settlement}</>;
     case 'SETTLEMENT_DELETED':
-      return <>{who} deleted a repayment</>;
+      return <>{who} deleted a payment</>;
     case 'SETTLEMENT_CONFIRMED':
       return <>{who} confirmed receiving {settlement}</>;
     case 'SETTLEMENT_REJECTED':
-      return <>{who} said this repayment didn’t arrive: {settlement}</>;
+      return <>{who} said this payment didn’t arrive: {settlement}</>;
     case 'ATTACHMENT_ADDED':
       return <>{who} attached a receipt to {expense}</>;
     case 'ATTACHMENT_REMOVED':
@@ -101,7 +101,11 @@ export function ActivityTab({ group, currentUserId, refreshKey }: { group: Group
             <span className="timeline__dot" aria-hidden="true" />
             <div>
               <p className="text-sm">{describe(e, group.id, currentUserId)}</p>
-              <p className="caption">{formatDateTime(e.createdAt)}</p>
+              <p className="caption">
+                <time dateTime={e.createdAt} title={formatDateTime(e.createdAt)}>
+                  {formatRelative(e.createdAt)}
+                </time>
+              </p>
             </div>
           </li>
         ))}

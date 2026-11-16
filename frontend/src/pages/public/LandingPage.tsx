@@ -137,7 +137,7 @@ export function LandingPage() {
               </Link>
             </div>
             <ul className="lp-hero__trust">
-              {['No bank details needed', 'Accurate to the paisa', 'Works on any device'].map((t) => (
+              {['No bank details needed', 'Accurate to the paisa', 'Settle up with UPI'].map((t) => (
                 <li key={t}>
                   <CheckCircle2 size={16} aria-hidden="true" />
                   {t}
@@ -295,11 +295,11 @@ export function LandingPage() {
   );
 }
 
-/** A miniature of the real group screen, so the landing page previews the app itself. */
+/** A miniature of the real group screen. It alternates a trip split and a rent payment. */
 function AppPreview() {
   const max = Math.max(...BALANCES.map((b) => Math.abs(b.amount)));
   return (
-    <div className="lp-preview" aria-label="Preview of a SplitKharcha group" role="img">
+    <div className="lp-preview" aria-label="Preview of a trip split, then a monthly rent payment" role="img">
       <div className="lp-preview__window">
         <div className="lp-preview__chrome" aria-hidden="true">
           <span />
@@ -328,48 +328,89 @@ function AppPreview() {
             </span>
           </div>
           <div className="lp-preview__content">
-            <div className="lp-preview__title">
-              <strong>Goa Trip</strong>
-              <span className="badge badge--primary">Owner</span>
-              <span className="badge badge--neutral">INR</span>
-            </div>
-            <div className="lp-preview__stats">
-              <div>
-                <p>Total spent</p>
-                <strong>₹4,000.00</strong>
+            <div className="lp-preview__stage">
+              <div className="lp-preview__scene lp-preview__scene--trip">
+                <div className="lp-preview__title">
+                  <strong>Goa Trip</strong>
+                  <span className="badge badge--primary">Owner</span>
+                  <span className="badge badge--neutral">INR</span>
+                </div>
+                <div className="lp-preview__stats">
+                  <div>
+                    <p>Total spent</p>
+                    <strong>₹4,000.00</strong>
+                  </div>
+                  <div>
+                    <p>You are owed</p>
+                    <strong className="money--positive">₹1,000.00</strong>
+                  </div>
+                </div>
+                <ul className="lp-preview__balances">
+                  {BALANCES.map((b) => (
+                    <li key={b.name}>
+                      <span>{b.name}</span>
+                      <span className="lp-preview__bar">
+                        <span
+                          className={b.amount > 0 ? 'lp-preview__fill lp-preview__fill--pos' : 'lp-preview__fill lp-preview__fill--neg'}
+                          style={{ width: `${(Math.abs(b.amount) / max) * 100}%` }}
+                        />
+                      </span>
+                      <span className={b.amount > 0 ? 'money--positive' : 'money--negative'}>
+                        {b.amount > 0 ? '+' : '−'}
+                        {rupees(b.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="callout lp-preview__settle">
+                  <p className="callout__title">Simplest way to settle</p>
+                  <p>Kabir pays Asha ₹1,000.00</p>
+                  <p>Meera pays Rohan ₹200.00</p>
+                </div>
               </div>
-              <div>
-                <p>You are owed</p>
-                <strong className="money--positive">₹1,000.00</strong>
+
+              <div className="lp-preview__scene lp-preview__scene--rent">
+                <div className="lp-preview__title">
+                  <strong>Apartment 12</strong>
+                  <span className="badge badge--neutral">INR</span>
+                </div>
+                <ul className="lp-rent__list">
+                  <li className="lp-rent__row">
+                    <span className="lp-icon-tile lp-icon-tile--small">
+                      <Repeat size={14} />
+                    </span>
+                    <span>
+                      <strong>Monthly rent</strong>
+                      <small>Asha paid · repeats on the 1st</small>
+                    </span>
+                    <span>₹36,000.00</span>
+                  </li>
+                  <li className="lp-rent__row lp-rent__row--late">
+                    <span className="lp-icon-tile lp-icon-tile--small">
+                      <Receipt size={14} />
+                    </span>
+                    <span>
+                      <strong>Your share</strong>
+                      <small>Split equally · 2 members</small>
+                    </span>
+                    <span className="money--negative">₹18,000.00</span>
+                  </li>
+                </ul>
+                <div className="callout lp-preview__settle">
+                  <p className="callout__title">Pay Vikram</p>
+                  <p className="lp-rent__pay">
+                    <QrCode size={12} aria-hidden="true" />
+                    Pay via UPI · ₹18,000.00
+                  </p>
+                  <p>Payment recorded · awaiting confirmation</p>
+                </div>
               </div>
-            </div>
-            <ul className="lp-preview__balances">
-              {BALANCES.map((b) => (
-                <li key={b.name}>
-                  <span>{b.name}</span>
-                  <span className="lp-preview__bar">
-                    <span
-                      className={b.amount > 0 ? 'lp-preview__fill lp-preview__fill--pos' : 'lp-preview__fill lp-preview__fill--neg'}
-                      style={{ width: `${(Math.abs(b.amount) / max) * 100}%` }}
-                    />
-                  </span>
-                  <span className={b.amount > 0 ? 'money--positive' : 'money--negative'}>
-                    {b.amount > 0 ? '+' : '−'}
-                    {rupees(b.amount)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <div className="callout lp-preview__settle">
-              <p className="callout__title">Simplest way to settle</p>
-              <p>Kabir pays Asha ₹1,000.00</p>
-              <p>Meera pays Rohan ₹200.00</p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="lp-float lp-float--top" aria-hidden="true">
+      <div className="lp-float lp-float--top lp-float--trip" aria-hidden="true">
         <span className="lp-icon-tile lp-icon-tile--small">
           <Receipt size={14} />
         </span>
@@ -378,11 +419,27 @@ function AppPreview() {
           <small>Added by Asha · split 4 ways</small>
         </span>
       </div>
-      <div className="lp-float lp-float--bottom" aria-hidden="true">
+      <div className="lp-float lp-float--bottom lp-float--trip" aria-hidden="true">
         <CheckCircle2 size={18} className="money--positive" />
         <span>
           <strong>Meera paid Rohan</strong>
           <small>₹200.00 · settled</small>
+        </span>
+      </div>
+      <div className="lp-float lp-float--top lp-float--rent" aria-hidden="true">
+        <span className="lp-icon-tile lp-icon-tile--small">
+          <Repeat size={14} />
+        </span>
+        <span>
+          <strong>Rent · ₹36,000</strong>
+          <small>Repeats every month</small>
+        </span>
+      </div>
+      <div className="lp-float lp-float--bottom lp-float--rent" aria-hidden="true">
+        <QrCode size={18} className="money--negative" />
+        <span>
+          <strong>Pay Vikram</strong>
+          <small>₹18,000.00 via UPI</small>
         </span>
       </div>
     </div>

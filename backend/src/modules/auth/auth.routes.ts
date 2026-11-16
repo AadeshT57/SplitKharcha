@@ -43,6 +43,7 @@ function presentUser(user: AuthContext['user']) {
     status: user.status,
     emailVerified: user.emailVerifiedAt !== null,
     mfaEnabled: user.mfaEnabled,
+    createdAt: user.createdAt.toISOString(),
     permissions: APP_PERMISSIONS[user.role],
   };
 }
@@ -110,7 +111,7 @@ authRouter.post('/login', limiters.loginByIp, limiters.loginByEmail, async (req,
   const { email, password, totpCode, recoveryCode, rememberMe } = parseBody(loginSchema, req);
 
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
+  if (!user || user.isPlaceholder) {
     await verifyAgainstDummy(password);
     throw invalidCredentials();
   }

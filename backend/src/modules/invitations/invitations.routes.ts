@@ -9,6 +9,7 @@ import { generateToken, hashToken } from '../../lib/crypto.js';
 import { prisma } from '../../lib/prisma.js';
 import { AuditActions, audit } from '../audit/audit.service.js';
 import { getSettings } from '../settings/settings.service.js';
+import { claimGuest } from '../groups/claimGuest.js';
 
 // Mounted at /groups/:groupId/invitations (membership already verified).
 export const groupInvitationsRouter = Router({ mergeParams: true });
@@ -80,6 +81,7 @@ async function findUsableInvitation(token: string) {
       maxUses: true,
       useCount: true,
       revokedAt: true,
+      placeholderUserId: true,
       group: { select: { name: true, archivedAt: true, _count: { select: { members: true } } } },
       invitedBy: { select: { name: true } },
     },
@@ -119,7 +121,10 @@ invitationsRouter.post('/accept', limiters.tokenConsume, async (req, res) => {
     const existing = await tx.groupMember.findUnique({
       where: { groupId_userId: { groupId: invitation.groupId, userId: auth.user.id } },
     });
-    if (existing) return invitation.groupId;
+    if (existing) {
+      if (invitation.placeholderUserId) await claimGuest(tx, invitation.groupId, invitation.placeholderUserId, auth.user.id);
+      return invitation.groupId;
+    }
 
     // Atomic claim of one use: concurrent accepts cannot exceed maxUses.
     const claimed = await tx.invitation.updateMany({
@@ -130,6 +135,7 @@ invitationsRouter.post('/accept', limiters.tokenConsume, async (req, res) => {
       throw badRequest('INVITATION_INVALID', 'This invitation link is invalid or has expired. Ask for a new one.');
     }
     await tx.groupMember.create({ data: { groupId: invitation.groupId, userId: auth.user.id, role: 'MEMBER' } });
+    if (invitation.placeholderUserId) await claimGuest(tx, invitation.groupId, invitation.placeholderUserId, auth.user.id);
     await audit(
       { action: AuditActions.INVITATION_ACCEPTED, actorId: auth.user.id, entityType: 'invitation', entityId: invitation.id, metadata: { groupId: invitation.groupId }, req },
       tx,

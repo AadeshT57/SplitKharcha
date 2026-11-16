@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Card, ErrorState, Field, Input, PageHeader, Spinner, Textarea } from '../../components/ui';
+import { Button, Card, ErrorState, Field, Input, PageHeader, Spinner, Textarea } from '../../components/ui';
 import { api, errorMessage } from '../../lib/api';
+import { toast } from '../../lib/toast';
 import type { PlatformSettings } from '../../lib/types';
 import { useApi } from '../../lib/useApi';
 
@@ -20,28 +21,32 @@ export function AdminSettingsPage() {
 function SettingsForm({ initialSettings }: { initialSettings: PlatformSettings }) {
   const [initial, setInitial] = useState(initialSettings);
   const [form, setForm] = useState({ ...initialSettings, invitationExpiryDays: String(initialSettings.invitationExpiryDays) });
-  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setMessage(null);
     const days = Number(form.invitationExpiryDays);
-    if (!Number.isInteger(days) || days < 1 || days > 30) return setMessage({ tone: 'error', text: 'Invitation expiry must be between 1 and 30 days.' });
+    if (!Number.isInteger(days) || days < 1 || days > 30) {
+      toast.error('Invitation expiry must be between 1 and 30 days.');
+      return;
+    }
 
     const patch: Partial<PlatformSettings> = {};
     if (form.registrationEnabled !== initial.registrationEnabled) patch.registrationEnabled = form.registrationEnabled;
     if (form.announcement !== initial.announcement) patch.announcement = form.announcement;
     if (days !== initial.invitationExpiryDays) patch.invitationExpiryDays = days;
-    if (Object.keys(patch).length === 0) return setMessage({ tone: 'error', text: 'Nothing has changed.' });
+    if (Object.keys(patch).length === 0) {
+      toast.error('Nothing has changed.');
+      return;
+    }
 
     setSaving(true);
     try {
       const res = await api<{ settings: PlatformSettings }>('/admin/settings', { method: 'PATCH', body: patch });
       setInitial(res.settings);
-      setMessage({ tone: 'success', text: 'Settings saved.' });
+      toast.success('Settings saved.');
     } catch (err) {
-      setMessage({ tone: 'error', text: errorMessage(err) });
+      toast.error(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -50,7 +55,6 @@ function SettingsForm({ initialSettings }: { initialSettings: PlatformSettings }
   return (
     <Card className="card--narrow">
       <form onSubmit={onSubmit} className="stack" noValidate>
-        {message && <Alert tone={message.tone}>{message.text}</Alert>}
         <label className="check-option">
           <input
             type="checkbox"

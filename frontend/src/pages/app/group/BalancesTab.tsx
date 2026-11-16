@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, ErrorState, Money, SectionTitle, Spinner } from '../../../components/ui';
+import { Badge, Button, Card, ErrorState, Money, SectionTitle, Spinner } from '../../../components/ui';
 import { api, errorMessage } from '../../../lib/api';
-import { amountToInput, formatMoney } from '../../../lib/format';
+import { toast } from '../../../lib/toast';
+import { formatMoney } from '../../../lib/format';
+import { upiPayLink } from '../../../lib/upi';
 import type { BalancesResponse, GroupDetail, SuggestedTransfer } from '../../../lib/types';
 import { useApi } from '../../../lib/useApi';
 import type { SettlementPrefill } from './SettlementForm';
@@ -9,16 +11,13 @@ import type { SettlementPrefill } from './SettlementForm';
 /** What is still left to pay once repayments awaiting confirmation arrive. */
 const remainingOf = (t: SuggestedTransfer) => Math.max(0, t.amountPaise - t.pendingPaise);
 
-/** NPCI UPI deep link. Opens the payer's UPI app with the amount filled in; nothing is charged by SplitKharcha. */
 function upiLink(t: SuggestedTransfer, groupName: string): string {
-  const params = new URLSearchParams({
-    pa: t.toUpiId ?? '',
-    pn: t.toName,
-    am: amountToInput(remainingOf(t), 'INR'),
-    cu: 'INR',
-    tn: `SplitKharcha: ${groupName}`.slice(0, 50),
+  return upiPayLink({
+    payeeVpa: t.toUpiId ?? '',
+    payeeName: t.toName,
+    amountPaise: remainingOf(t),
+    note: `SplitKharcha: ${groupName}`,
   });
-  return `upi://pay?${params.toString()}`;
 }
 
 export function BalancesTab({
@@ -35,7 +34,6 @@ export function BalancesTab({
   onReviewRepayments: () => void;
 }) {
   const { data, error, loading, reload } = useApi<BalancesResponse>(`/groups/${group.id}/balances?r=${refreshKey}`);
-  const [notice, setNotice] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null);
   const [reminding, setReminding] = useState<string | null>(null);
 
   if (loading && !data) return <Spinner label="Calculating balances…" />;
@@ -54,28 +52,30 @@ export function BalancesTab({
 
   async function remind(t: SuggestedTransfer) {
     setReminding(t.fromUserId);
-    setNotice(null);
     try {
       const res = await api<{ sent: boolean; reason?: string }>(`/groups/${group.id}/reminders`, { method: 'POST', body: { userId: t.fromUserId } });
-      setNotice(
-        res.sent
-          ? { tone: 'success', text: `Reminder emailed to ${t.fromName}.` }
-          : { tone: 'info', text: `${t.fromName} has turned off payment reminders.` },
-      );
+      if (res.sent) toast.success(`Reminder emailed to ${t.fromName}.`);
+      else toast.info(`${t.fromName} has turned off payment reminders.`);
     } catch (err) {
-      setNotice({ tone: 'error', text: errorMessage(err) });
+      toast.error(errorMessage(err));
     } finally {
       setReminding(null);
     }
   }
 
-  async function copy(text: string) {
+  async function copy(text: string, success = 'UPI ID copied.') {
     try {
       await navigator.clipboard.writeText(text);
-      setNotice({ tone: 'success', text: 'UPI ID copied.' });
+      toast.success(success);
     } catch {
-      setNotice({ tone: 'info', text: `UPI ID: ${text}` });
+      toast.info(text);
     }
+  }
+
+  function paymentLine(t: SuggestedTransfer) {
+    const remaining = remainingOf(t);
+    const who = t.fromUserId === currentUserId ? `You pay ${t.toName}` : `${t.fromName} pays ${t.toName}`;
+    return `${who} ${formatMoney(remaining, { currency: group.currency })} for ${group.name}${t.toUpiId ? `. UPI: ${t.toUpiId}` : ''}.`;
   }
 
   return (
@@ -117,8 +117,7 @@ export function BalancesTab({
       </Card>
 
       <Card>
-        <SectionTitle subtitle="The fewest repayments that clear every balance.">Simplest way to settle</SectionTitle>
-        {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
+        <SectionTitle subtitle="The fewest payments that clear every balance.">Simplest way to settle</SectionTitle>
         {data.suggestedTransfers.length === 0 && data.pendingRepayments.length === 0 && (
           <p className="callout callout--success">Everyone is settled up. 🎉</p>
         )}
@@ -167,6 +166,11 @@ export function BalancesTab({
                         </Button>
                       </>
                     )}
+                    {t.fromUserId === currentUserId && !archived && !covered && (
+                      <Button variant="ghost" onClick={() => void copy(paymentLine(t), 'Message copied.')}>
+                        Copy message
+                      </Button>
+                    )}
                     {t.canRemind && !archived && (
                       <Button variant="ghost" loading={reminding === t.fromUserId} onClick={() => void remind(t)}>
                         Remind
@@ -202,7 +206,7 @@ export function BalancesTab({
                   <span>
                     {you(p.fromUserId, p.fromName, true)} paid {you(p.toUserId, p.toName)}{' '}
                     <span className="strong num">{money(p.amountPaise)}</span>
-                    {p.count > 1 && <span className="muted"> ({p.count} repayments)</span>}
+                    {p.count > 1 && <span className="muted"> ({p.count} payments)</span>}
                   </span>
                   {p.toUserId === currentUserId && (
                     <Button variant="ghost" onClick={onReviewRepayments}>

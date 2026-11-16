@@ -57,13 +57,14 @@
   --positive-10: rgb(13 148 136 / 0.07);
   --positive-15: rgb(13 148 136 / 0.11);
   --positive-30: rgb(13 148 136 / 0.28);
-  --positive-fade: linear-gradient(90deg, rgb(13 148 136 / 0.08) 0%, rgb(13 148 136 / 0) 100%);
+  /* Even tint mixed from the balance colour and the solid surface. One value for both themes. */
+  --positive-fade: color-mix(in srgb, var(--positive) 8%, var(--surface-solid));
   --negative: #ea580c;
   --negative-ink: #c2410c;
   --negative-10: rgb(234 88 12 / 0.07);
   --negative-15: rgb(234 88 12 / 0.11);
   --negative-30: rgb(234 88 12 / 0.28);
-  --negative-fade: linear-gradient(90deg, rgb(234 88 12 / 0.06) 0%, rgb(234 88 12 / 0) 100%);
+  --negative-fade: color-mix(in srgb, var(--negative) 7%, var(--surface-solid));
   --neutral: rgb(0 0 0 / 0.02);
   /* Destructive actions (delete, sign out everywhere) keep a clear red. */
   --danger: #dc2626;
@@ -183,13 +184,11 @@
   --positive-10: rgb(45 212 191 / 0.07);
   --positive-15: rgb(45 212 191 / 0.12);
   --positive-30: rgb(45 212 191 / 0.3);
-  --positive-fade: linear-gradient(90deg, rgb(45 212 191 / 0.06) 0%, rgb(45 212 191 / 0) 100%);
   --negative: #f97316;
   --negative-ink: #fdba74;
   --negative-10: rgb(249 115 22 / 0.07);
   --negative-15: rgb(249 115 22 / 0.12);
   --negative-30: rgb(249 115 22 / 0.3);
-  --negative-fade: linear-gradient(90deg, rgb(249 115 22 / 0.04) 0%, rgb(249 115 22 / 0) 100%);
   --neutral: rgb(255 255 255 / 0.02);
   --danger: #dc2626;
   --danger-hover: #b91c1c;

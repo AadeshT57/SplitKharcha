@@ -17,11 +17,14 @@ export async function netBalancesForGroups(
   const rows = await db.$queryRaw<Row[]>`
     WITH entries AS (
       SELECT e.group_id, e.paid_by_id AS user_id, e.amount_paise::bigint AS delta
-        FROM expenses e WHERE e.group_id = ANY(${groupIds}::text[])
+        FROM expenses e
+       WHERE e.group_id = ANY(${groupIds}::text[])
+         AND e.state = 'POSTED'
       UNION ALL
       SELECT e.group_id, s.user_id, -s.share_paise::bigint
         FROM expense_splits s JOIN expenses e ON e.id = s.expense_id
        WHERE e.group_id = ANY(${groupIds}::text[])
+         AND e.state = 'POSTED'
       UNION ALL
       SELECT st.group_id, st.from_user_id, st.amount_paise::bigint
         FROM settlements st WHERE st.group_id = ANY(${groupIds}::text[]) AND st.status = 'CONFIRMED'

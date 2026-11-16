@@ -193,7 +193,7 @@ test('footer Contact opens a contact page that shows the email without a mailto 
   await page.getByRole('contentinfo').getByRole('link', { name: 'Contact' }).click();
   await expect(page).toHaveURL(/\/contact$/);
   await expect(page.getByRole('heading', { name: "We're here to help" })).toBeVisible();
-  await expect(page.getByText('support@splitkharcha.com')).toBeVisible();
+  await expect(page.getByText('aadeshtawte05@gmail.com')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy email address' })).toBeVisible();
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
 
