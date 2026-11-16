@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci --include=dev",
-  "buildCommand": "npm run build -w @splitkharcha/backend && npm run build -w @splitkharcha/frontend",
+  "buildCommand": "npm exec -w @splitkharcha/backend -- prisma migrate deploy && npm run build -w @splitkharcha/backend && npm run build -w @splitkharcha/frontend",
   "outputDirectory": "frontend/dist",
   "regions": ["sin1"],
   "functions": {

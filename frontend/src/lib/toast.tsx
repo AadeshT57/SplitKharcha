@@ -33,6 +33,7 @@ function clearTimer(id: number) {
   timers.delete(id);
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function dismissToast(id: number) {
   const current = items.find((item) => item.id === id);
   if (!current || current.leaving) return;
@@ -57,6 +58,7 @@ function push(tone: ToastTone, text: string, action?: ToastAction) {
   return id;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const toast = {
   success: (text: string, action?: ToastAction) => push('success', text, action),
   error: (text: string, action?: ToastAction) => push('error', text, action),

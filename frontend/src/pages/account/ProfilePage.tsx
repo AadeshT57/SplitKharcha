@@ -111,20 +111,13 @@ function ProfileTab({
   reloadPrefs: () => void;
 }) {
   const [name, setName] = useState(user.name);
-  const [upiId, setUpiId] = useState(prefs?.upiId ?? '');
-  const [upiReady, setUpiReady] = useState(Boolean(prefs));
+  const [upiDraft, setUpiDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const isCustomer = user.role === 'CUSTOMER';
-
-  useEffect(() => {
-    if (prefs && !upiReady) {
-      setUpiId(prefs.upiId ?? '');
-      setUpiReady(true);
-    }
-  }, [prefs, upiReady]);
+  const upiId = upiDraft ?? prefs?.upiId ?? '';
 
   const nameDirty = name.trim() !== user.name;
-  const upiDirty = isCustomer && upiReady && upiId.trim() !== (prefs?.upiId ?? '');
+  const upiDirty = isCustomer && Boolean(prefs) && upiId.trim() !== (prefs?.upiId ?? '');
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -180,7 +173,7 @@ function ProfileTab({
               placeholder="yourname@okbank"
               maxLength={100}
               value={upiId}
-              onChange={(e) => setUpiId(e.target.value)}
+              onChange={(e) => setUpiDraft(e.target.value)}
               hint="Shown only to group members who owe you in INR groups, so they can pay with one tap."
             />
           ))}
@@ -225,11 +218,8 @@ function SecurityTab({ prefs, loading, reloadPrefs }: { prefs: Preferences | und
 
 function NotificationsTab({ prefs, loading, onSaved }: { prefs: Preferences | undefined; loading: boolean; onSaved: () => void }) {
   const [saving, setSaving] = useState(false);
-  const [toggles, setToggles] = useState({ emailReminders: prefs?.emailReminders ?? true, weeklySummary: prefs?.weeklySummary ?? true });
-
-  useEffect(() => {
-    if (prefs) setToggles({ emailReminders: prefs.emailReminders, weeklySummary: prefs.weeklySummary });
-  }, [prefs]);
+  const [override, setToggles] = useState<{ emailReminders: boolean; weeklySummary: boolean } | null>(null);
+  const toggles = override ?? { emailReminders: prefs?.emailReminders ?? true, weeklySummary: prefs?.weeklySummary ?? true };
 
   async function save(body: Partial<Pick<Preferences, 'emailReminders' | 'weeklySummary'>>) {
     const previous = toggles;

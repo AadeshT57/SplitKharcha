@@ -68,6 +68,7 @@ export function DocumentTitle() {
 }
 
 /** Replaces the route title when the page name is only known after data loads. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function usePageTitle(page: string | null | undefined) {
   useLayoutEffect(() => {
     if (!page) return;

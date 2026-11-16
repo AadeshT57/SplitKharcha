@@ -5,6 +5,7 @@ import { formatDateTime, formatRelative } from '../../../lib/format';
 import type { ActivityEvent, GroupDetail, Pagination } from '../../../lib/types';
 import { useApi } from '../../../lib/useApi';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function describe(e: ActivityEvent, groupId: string, currentUserId: string): ReactNode {
   const who = e.actor ? (e.actor.id === currentUserId ? 'You' : e.actor.name) : 'SplitKharcha';
   const target = e.target ? (e.target.id === currentUserId ? 'you' : e.target.name) : 'someone';
